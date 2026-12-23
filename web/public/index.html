@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RankUp MCQ — Admin Panel</title>
+<link rel="icon" href="/logo.png">
+<style>
+  :root{--black:#0a0a0a;--white:#fff;--red:#e10600;--grey:#f4f4f4;--line:#e2e2e2;--muted:#666}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--grey);color:var(--black)}
+  header{background:var(--black);color:var(--white);display:flex;align-items:center;gap:14px;padding:14px 20px;border-bottom:4px solid var(--red);position:sticky;top:0;z-index:10}
+  header img{width:52px;height:52px;object-fit:contain;background:var(--white);border-radius:10px;padding:3px}
+  header h1{font-size:22px;letter-spacing:.3px}
+  header h1 span{color:var(--red)}
+  header p{font-size:13px;color:#ccc}
+  main{max-width:980px;margin:22px auto;padding:0 16px 40px;display:grid;gap:20px}
+  .card{background:var(--white);border:1px solid var(--line);border-radius:14px;padding:20px;box-shadow:0 2px 10px rgba(0,0,0,.05)}
+  .card h2{font-size:17px;margin-bottom:14px;padding-bottom:8px;border-bottom:3px solid var(--red);display:inline-block}
+  label{display:block;font-size:13px;font-weight:600;margin:12px 0 5px}
+  input,select,textarea{width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:9px;font:inherit;font-size:15px;background:var(--white)}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--red)}
+  textarea{resize:vertical;min-height:64px}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .opt{display:flex;align-items:center;gap:10px;margin-top:8px}
+  .opt input[type=radio]{width:auto;accent-color:var(--red);transform:scale(1.25)}
+  .opt b{width:22px;height:22px;flex:none;display:grid;place-items:center;background:var(--black);color:var(--white);border-radius:50%;font-size:12px}
+  button{background:var(--red);color:var(--white);border:0;border-radius:9px;padding:12px 22px;font:inherit;font-weight:700;cursor:pointer;margin-top:16px}
+  button:hover{background:#b90500}
+  button:disabled{opacity:.55;cursor:wait}
+  .hint{font-size:12.5px;color:var(--muted);margin-top:6px}
+  #status{margin-top:12px;font-size:14px;font-weight:600;display:none;padding:10px 12px;border-radius:9px}
+  #status.ok{display:block;background:#e8f7ee;color:#116b33}
+  #status.err{display:block;background:#fdecea;color:#a30d07}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+  .tabs button{margin:0;background:var(--white);color:var(--black);border:1.5px solid var(--black);padding:8px 18px}
+  .tabs button.active{background:var(--black);color:var(--white);border-color:var(--black);box-shadow:inset 0 -3px 0 var(--red)}
+  .q{border:1px solid var(--line);border-radius:11px;padding:14px 16px;margin-bottom:12px}
+  .q .meta{font-size:12px;font-weight:700;color:var(--red);text-transform:uppercase;letter-spacing:.5px}
+  .q h3{font-size:16px;margin:5px 0 9px}
+  .q ol{list-style:none;display:grid;gap:5px;font-size:14.5px}
+  .q li{padding:6px 10px;border-radius:7px;background:var(--grey)}
+  .q li.correct{background:var(--black);color:var(--white);font-weight:700}
+  .q li.correct::after{content:" ✓";color:#ff5a52}
+  .q .exp{font-size:13.5px;color:var(--muted);margin-top:8px}
+  .empty{color:var(--muted);font-size:14.5px;padding:10px 0}
+  @media(max-width:640px){.row{grid-template-columns:1fr}header h1{font-size:18px}}
+</style>
+</head>
+<body>
+<header>
+  <img src="/logo.png" alt="RankUp MCQ logo">
+  <div>
+    <h1>Rank<span>Up</span> MCQ</h1>
+    <p>Admin Panel — SSC · HSC · JOB</p>
+  </div>
+</header>
+
+<main>
+  <section class="card">
+    <h2>নতুন MCQ যোগ করুন</h2>
+    <form id="addForm">
+      <label for="adminKey">Admin Key</label>
+      <input id="adminKey" type="password" autocomplete="current-password" placeholder="ADMIN_KEY (Vercel env-এ সেট করা)">
+      <p class="hint">Key শুধু এই ব্রাউজার ট্যাবের session-এ থাকে, সার্ভারে পাঠানো হয় header হিসেবে।</p>
+
+      <div class="row">
+        <div>
+          <label for="category">Category</label>
+          <select id="category" required>
+            <option value="SSC">SSC</option>
+            <option value="HSC">HSC</option>
+            <option value="JOB">JOB</option>
+          </select>
+        </div>
+        <div>
+          <label for="subject">Subject</label>
+          <input id="subject" type="text" placeholder="যেমন: Bangla / Math / ICT">
+        </div>
+      </div>
+
+      <label for="question">Question</label>
+      <textarea id="question" required placeholder="প্রশ্ন লিখুন"></textarea>
+
+      <label>Options — সঠিক উত্তরের পাশের বাটনে টিক দিন</label>
+      <div class="opt"><b>A</b><input type="radio" name="correct" value="0" checked><input class="option" required placeholder="Option A"></div>
+      <div class="opt"><b>B</b><input type="radio" name="correct" value="1"><input class="option" required placeholder="Option B"></div>
+      <div class="opt"><b>C</b><input type="radio" name="correct" value="2"><input class="option" required placeholder="Option C"></div>
+      <div class="opt"><b>D</b><input type="radio" name="correct" value="3"><input class="option" required placeholder="Option D"></div>
+
+      <label for="explanation">Explanation (ঐচ্ছিক)</label>
+      <textarea id="explanation" placeholder="উত্তরের ব্যাখ্যা"></textarea>
+
+      <button type="submit" id="submitBtn">MCQ যোগ করুন</button>
+      <div id="status"></div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>প্রশ্নের তালিকা</h2>
+    <div class="tabs" id="tabs">
+      <button data-cat="" class="active">সব</button>
+      <button data-cat="SSC">SSC</button>
+      <button data-cat="HSC">HSC</button>
+      <button data-cat="JOB">JOB</button>
+    </div>
+    <div id="list"><p class="empty">লোড হচ্ছে…</p></div>
+  </section>
+</main>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const keyInput = $('#adminKey');
+keyInput.value = sessionStorage.getItem('rankupAdminKey') || '';
+keyInput.addEventListener('change', () =>
+  sessionStorage.setItem('rankupAdminKey', keyInput.value.trim()));
+
+let currentCat = '';
+
+async function loadList() {
+  const list = $('#list');
+  list.innerHTML = '<p class="empty">লোড হচ্ছে…</p>';
+  try {
+    const url = '/api/questions' + (currentCat ? '?category=' + currentCat : '');
+    const res = await fetch(url);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+    if (!Array.isArray(data) || data.length === 0) {
+      list.innerHTML = '<p class="empty">কোনো প্রশ্ন নেই। উপরের ফর্ম থেকে যোগ করুন।</p>';
+      return;
+    }
+    list.innerHTML = data.map((q) => `
+      <article class="q">
+        <div class="meta">${esc(q.category)}${q.subject ? ' · ' + esc(q.subject) : ''}</div>
+        <h3>${esc(q.question)}</h3>
+        <ol>${(q.options || []).map((o, i) =>
+          `<li class="${i === q.correctIndex ? 'correct' : ''}">${'ABCD'[i]}. ${esc(o)}</li>`).join('')}
+        </ol>
+        ${q.explanation ? `<p class="exp">ব্যাখ্যা: ${esc(q.explanation)}</p>` : ''}
+      </article>`).join('');
+  } catch (e) {
+    list.innerHTML = '<p class="empty">লোড করা যায়নি: ' + esc(e.message) + '</p>';
+  }
+}
+
+$('#tabs').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-cat]');
+  if (!btn) return;
+  document.querySelectorAll('#tabs button').forEach((b) => b.classList.remove('active'));
+  btn.classList.add('active');
+  currentCat = btn.dataset.cat;
+  loadList();
+});
+
+$('#addForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const status = $('#status');
+  const btn = $('#submitBtn');
+  const key = keyInput.value.trim();
+  status.className = ''; status.textContent = '';
+
+  if (!key) {
+    status.className = 'err';
+    status.textContent = 'Admin Key দিন।';
+    keyInput.focus();
+    return;
+  }
+
+  const payload = {
+    category: $('#category').value,
+    subject: $('#subject').value.trim(),
+    question: $('#question').value.trim(),
+    options: [...document.querySelectorAll('.option')].map((i) => i.value.trim()),
+    correctIndex: Number(document.querySelector('input[name=correct]:checked').value),
+    explanation: $('#explanation').value.trim(),
+  };
+
+  btn.disabled = true;
+  try {
+    const res = await fetch('/api/questions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-admin-key': key },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+    sessionStorage.setItem('rankupAdminKey', key);
+    status.className = 'ok';
+    status.textContent = '✓ MCQ যোগ হয়েছে (ID: ' + data.id + ')';
+    $('#question').value = '';
+    $('#explanation').value = '';
+    document.querySelectorAll('.option').forEach((i) => (i.value = ''));
+    currentCat = payload.category;
+    document.querySelectorAll('#tabs button').forEach((b) =>
+      b.classList.toggle('active', b.dataset.cat === currentCat));
+    loadList();
+  } catch (err) {
+    status.className = 'err';
+    status.textContent = 'যোগ করা যায়নি: ' + err.message;
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+loadList();
+</script>
+</body>
+</html>
