@@ -31,13 +31,13 @@ jobs:
           PYEOF
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3
-        with: {gradle-version: '8.4'}
+        with: {gradle-version: '8.10.2'}
       - run: flutter pub get
       - name: Create local.properties and Gradle wrapper
         run: |
           echo "flutter.sdk=$FLUTTER_ROOT" > android/local.properties
           echo "sdk.dir=$ANDROID_SDK_ROOT" >> android/local.properties
-          cd android && gradle wrapper --gradle-version 8.4
+          cd android && gradle wrapper --gradle-version 8.10.2
       - run: flutter build apk --release
       - run: flutter build appbundle --release
       - uses: actions/upload-artifact@v4
