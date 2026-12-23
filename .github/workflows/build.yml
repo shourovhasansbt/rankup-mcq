@@ -1,0 +1,45 @@
+name: Build RankUp MCQ
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: subosito/flutter-action@v2
+        with: {channel: stable}
+      - name: Generate placeholder icons and logo (binaries not in repo)
+        run: |
+          python3 - <<'PYEOF'
+          import zlib, struct, os
+          def png(path, size, rgb=(0,0,0)):
+              raw = b''.join(b'\x00' + bytes(rgb)*size for _ in range(size))
+              def chunk(t, d):
+                  c = struct.pack('>I', len(d)) + t + d
+                  return c + struct.pack('>I', zlib.crc32(t+d) & 0xffffffff)
+              data = b'\x89PNG\r\n\x1a\n'
+              data += chunk(b'IHDR', struct.pack('>IIBBBBB', size, size, 8, 2, 0, 0, 0))
+              data += chunk(b'IDAT', zlib.compress(raw))
+              data += chunk(b'IEND', b'')
+              os.makedirs(os.path.dirname(path), exist_ok=True)
+              open(path,'wb').write(data)
+          for d,s in [('mdpi',48),('hdpi',72),('xhdpi',96),('xxhdpi',144),('xxxhdpi',192)]:
+              pp=f'android/app/src/main/res/mipmap-{d}/ic_launcher.png'
+              if not os.path.exists(pp): png(pp,s)
+          if not os.path.exists('assets/logo.png'): png('assets/logo.png',512,(255,255,255))
+          PYEOF
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with: {gradle-version: '8.4'}
+      - run: gradle wrapper --gradle-version 8.4
+        working-directory: android
+      - run: flutter pub get
+      - run: flutter build apk --release
+      - run: flutter build appbundle --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rankup-mcq-release
+          path: |
+            build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/bundle/release/app-release.aab
