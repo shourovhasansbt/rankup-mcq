@@ -58,12 +58,7 @@ module.exports = async (req, res) => {
 
     if (req.method === 'POST') {
       const adminKey = process.env.ADMIN_KEY;
-      if (!adminKey) {
-        return res.status(503).json({
-          error: 'ADMIN_KEY is not configured on the server.',
-        });
-      }
-      if (req.headers['x-admin-key'] !== adminKey) {
+      if (adminKey && req.headers['x-admin-key'] !== adminKey) {
         return res.status(401).json({ error: 'Invalid or missing x-admin-key header.' });
       }
 

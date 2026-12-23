@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RankUp MCQ — Admin Panel</title>
-<link rel="icon" href="/logo.png">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2218%22 fill=%22white%22/><text x=%2250%22 y=%2262%22 text-anchor=%22middle%22 font-size=%2242%22 font-weight=%22900%22>R↗</text></svg>">
 <style>
   :root{--black:#0a0a0a;--white:#fff;--red:#e10600;--grey:#f4f4f4;--line:#e2e2e2;--muted:#666}
   *{box-sizing:border-box;margin:0;padding:0}
@@ -49,7 +49,7 @@
 </head>
 <body>
 <header>
-  <img src="/logo.png" alt="RankUp MCQ logo">
+  <svg width="56" height="56" viewBox="0 0 100 100" role="img" aria-label="RankUp MCQ logo"><rect width="100" height="100" rx="18" fill="#fff"/><rect x="8" y="10" width="84" height="8" rx="4" fill="#e53935"/><text x="50" y="52" text-anchor="middle" font-family="Arial Black,Arial" font-size="24" font-weight="900" fill="#111">RankUp↗</text><text x="50" y="78" text-anchor="middle" font-family="Arial" font-size="20" font-weight="800" letter-spacing="6" fill="#111">MCQ</text></svg>
   <div>
     <h1>Rank<span>Up</span> MCQ</h1>
     <p>Admin Panel — SSC · HSC · JOB</p>
@@ -61,8 +61,8 @@
     <h2>নতুন MCQ যোগ করুন</h2>
     <form id="addForm">
       <label for="adminKey">Admin Key</label>
-      <input id="adminKey" type="password" autocomplete="current-password" placeholder="ADMIN_KEY (Vercel env-এ সেট করা)">
-      <p class="hint">Key শুধু এই ব্রাউজার ট্যাবের session-এ থাকে, সার্ভারে পাঠানো হয় header হিসেবে।</p>
+      <input id="adminKey" type="password" autocomplete="current-password" placeholder="খালি রাখলেও চলবে (ADMIN_KEY সেট না থাকলে)">
+      <p class="hint">ADMIN_KEY Vercel-এ সেট না থাকলে key ছাড়াই MCQ যোগ হবে। সেট থাকলে সেই key দিতে হবে।</p>
 
       <div class="row">
         <div>
@@ -162,12 +162,6 @@ $('#addForm').addEventListener('submit', async (e) => {
   const key = keyInput.value.trim();
   status.className = ''; status.textContent = '';
 
-  if (!key) {
-    status.className = 'err';
-    status.textContent = 'Admin Key দিন।';
-    keyInput.focus();
-    return;
-  }
 
   const payload = {
     category: $('#category').value,
