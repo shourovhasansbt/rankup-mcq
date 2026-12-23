@@ -87,11 +87,18 @@ const sampleQuestions = <Question>[
   Question('JOB','Bangladesh','বাংলাদেশের সর্বোচ্চ পর্বতশৃঙ্গ কোনটি?',['কেওক্রাডং','সাকা হাফং','তাজিংডং','মদক'],1,'সাকা হাফং।'),
   Question('JOB','English','He is good ___ English.',['in','at','on','for'],1,'good at।'),
   Question('JOB','GK','বিশ্বকাপ ফুটবল কত বছর পর পর হয়?',['2','3','4','5'],2,'4 বছর।'),
+  Question('ADMISSION','Bangla','বাংলা সাহিত্যের প্রাচীন যুগের নিদর্শন কোনটি?',['চর্যাপদ','মঙ্গলকাব্য','বৈষ্ণব পদাবলি','পুঁথি সাহিত্য'],0,'চর্যাপদ।'),
+  Question('ADMISSION','English','Synonym of "Candid"?',['Frank','Deceptive','Rude','Proud'],0,'Candid = frank।'),
+  Question('ADMISSION','Math','log₂ 32 = ?',['4','5','6','8'],1,'2⁵=32।'),
+  Question('ADMISSION','General Knowledge','ঢাকা বিশ্ববিদ্যালয় প্রতিষ্ঠিত হয় কবে?',['১৯০৫','১৯২১','১৯৪৭','১৯৭১'],1,'১৯২১।'),
+  Question('ADMISSION','ICT','Binary-তে ১০-এর মান কত?',['1010','1001','1100','1111'],0,'1010।'),
 ];
 
+const categories = ['SSC', 'HSC', 'ADMISSION', 'JOB'];
 const defaultSubjects = {
   'SSC': ['Bangla','Math','English','Science','ICT','Bangladesh'],
   'HSC': ['Physics','Chemistry','Biology','Math','Bangla','ICT','English'],
+  'ADMISSION': ['Bangla','English','Math','General Knowledge','ICT'],
   'JOB': ['Bangla','Math','English','General Knowledge','ICT','Bangladesh'],
 };
 Future<List<String>> loadSubjects(String category) async {
@@ -180,24 +187,26 @@ class LoginPage extends StatefulWidget {
 }
 class _LoginPageState extends State<LoginPage> {
   final name = TextEditingController(), phone = TextEditingController(),
-      cls = TextEditingController(), school = TextEditingController();
+      school = TextEditingController();
+  String? education;
   String error = '';
   Future<void> login() async {
     if (name.text.trim().isEmpty || phone.text.trim().isEmpty ||
-        cls.text.trim().isEmpty || school.text.trim().isEmpty) {
-      setState(() => error = 'সব তথ্য দাও: নাম, number, class, school');
+        education == null || school.text.trim().isEmpty) {
+      setState(() => error = 'সব তথ্য দাও: নাম, number, education, school');
       return;
     }
     final p = await SharedPreferences.getInstance();
     await p.setString('name', name.text.trim());
     await p.setString('phone', phone.text.trim());
-    await p.setString('class', cls.text.trim());
+    await p.setString('class', education!);
+    await p.setString('education', education!);
     await p.setString('school', school.text.trim());
     try {
       await http.post(Uri.parse('$apiBase/students'),
           headers: {'Content-Type': 'application/json'},
           body: jsonEncode({'name': name.text.trim(), 'phone': phone.text.trim(),
-            'class': cls.text.trim(), 'school': school.text.trim()}))
+            'class': education, 'education': education, 'school': school.text.trim()}))
           .timeout(const Duration(seconds: 8));
     } catch (_) {}
     if (mounted) {
@@ -220,7 +229,6 @@ class _LoginPageState extends State<LoginPage> {
           for (final f in [
             (name, 'Student Name', Icons.person, TextInputType.name),
             (phone, 'Number (Mobile)', Icons.phone, TextInputType.phone),
-            (cls, 'Education Class', Icons.class_, TextInputType.text),
             (school, 'School / College Name', Icons.school, TextInputType.text),
           ])
             Padding(padding: const EdgeInsets.only(bottom: 14),
@@ -228,6 +236,15 @@ class _LoginPageState extends State<LoginPage> {
                   decoration: InputDecoration(labelText: f.$2, prefixIcon: Icon(f.$3),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                       filled: true, fillColor: Colors.white))),
+          Padding(padding: const EdgeInsets.only(bottom: 14),
+            child: DropdownButtonFormField<String>(
+              value: education,
+              decoration: InputDecoration(labelText: 'Education', prefixIcon: const Icon(Icons.class_),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                  filled: true, fillColor: Colors.white),
+              hint: const Text('Select Education'),
+              items: categories.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
+              onChanged: (v) => setState(() => education = v))),
           if (error.isNotEmpty)
             Padding(padding: const EdgeInsets.only(bottom: 12),
                 child: Text(error, style: const TextStyle(color: red, fontWeight: FontWeight.w700))),
@@ -290,7 +307,7 @@ class _HomePageState extends State<HomePage> {
                           color: Colors.white,
                           fontSize: 24,
                           fontWeight: FontWeight.w900)),
-                  const Text('SSC • HSC • Job — Practice ও Exam',
+                  const Text('SSC • HSC • Admission • Job — Practice ও Exam',
                       style: TextStyle(color: Colors.white70)),
                 ]),
           ),
@@ -298,7 +315,7 @@ class _HomePageState extends State<HomePage> {
           const Text('Category বেছে নাও',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
           const SizedBox(height: 10),
-          for (final c in ['SSC', 'HSC', 'JOB'])
+          for (final c in categories)
             Card(
               child: ListTile(
                 contentPadding: const EdgeInsets.all(14),
@@ -311,9 +328,7 @@ class _HomePageState extends State<HomePage> {
                 title: Text(c,
                     style: const TextStyle(
                         fontSize: 20, fontWeight: FontWeight.w900)),
-                subtitle: Text(c == 'JOB'
-                    ? 'চাকরি প্রস্তুতি MCQ'
-                    : '$c পরীক্ষা প্রস্তুতি MCQ'),
+                subtitle: Text(c == 'JOB' ? 'চাকরি প্রস্তুতি MCQ' : c == 'ADMISSION' ? 'ভর্তি পরীক্ষা প্রস্তুতি MCQ' : '$c পরীক্ষা প্রস্তুতি MCQ'),
                 trailing: const Icon(Icons.arrow_forward_ios, size: 18),
                 onTap: () => Navigator.push(context,
                     MaterialPageRoute(builder: (_) => SubjectsPage(category: c))),
@@ -429,16 +444,18 @@ class ProfilePage extends StatefulWidget {
 class _ProfilePageState extends State<ProfilePage> {
   final name = TextEditingController(),
       phone = TextEditingController(),
-      cls = TextEditingController(),
       school = TextEditingController();
+  String? education;
   @override
   void initState() {
     super.initState();
     SharedPreferences.getInstance().then((p) {
       name.text = p.getString('name') ?? '';
       phone.text = p.getString('phone') ?? '';
-      cls.text = p.getString('class') ?? '';
+      final saved = p.getString('education') ?? p.getString('class') ?? '';
+      education = categories.contains(saved) ? saved : null;
       school.text = p.getString('school') ?? '';
+      if (mounted) setState(() {});
     });
   }
 
@@ -446,7 +463,8 @@ class _ProfilePageState extends State<ProfilePage> {
     final p = await SharedPreferences.getInstance();
     await p.setString('name', name.text.trim());
     await p.setString('phone', phone.text.trim());
-    await p.setString('class', cls.text.trim());
+    await p.setString('class', education ?? '');
+    await p.setString('education', education ?? '');
     await p.setString('school', school.text.trim());
     try {
       await http
@@ -455,7 +473,7 @@ class _ProfilePageState extends State<ProfilePage> {
               body: jsonEncode({
                 'name': name.text.trim(),
                 'phone': phone.text.trim(),
-                'class': cls.text.trim(),
+                'class': education ?? '', 'education': education ?? '',
                 'school': school.text.trim(),
               }))
           .timeout(const Duration(seconds: 8));
@@ -474,7 +492,6 @@ class _ProfilePageState extends State<ProfilePage> {
           for (final f in [
             (name, 'Student Name', Icons.person),
             (phone, 'Number (Mobile)', Icons.phone),
-            (cls, 'Education Class', Icons.class_),
             (school, 'School / College Name', Icons.school),
           ])
             Padding(
@@ -489,6 +506,15 @@ class _ProfilePageState extends State<ProfilePage> {
                       filled: true,
                       fillColor: Colors.white)),
             ),
+          Padding(padding: const EdgeInsets.only(bottom: 14),
+            child: DropdownButtonFormField<String>(
+              value: education,
+              decoration: InputDecoration(labelText: 'Education', prefixIcon: const Icon(Icons.class_),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                  filled: true, fillColor: Colors.white),
+              hint: const Text('Select Education'),
+              items: categories.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
+              onChanged: (v) => setState(() => education = v))),
           FilledButton(
               style: FilledButton.styleFrom(backgroundColor: black),
               onPressed: save,

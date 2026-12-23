@@ -1,8 +1,8 @@
 # RankUp MCQ
-SSC / HSC / JOB MCQ Practice + Exam app (Flutter, com.shourov.rankupmcq) + Vercel admin/API in `web/`.
+SSC / HSC / ADMISSION / JOB MCQ Practice + Exam app (Flutter, com.shourov.rankupmcq) + Vercel admin/API in `web/`.
 
 ## App
-- Categories: SSC, HSC, JOB
+- Categories: SSC, HSC, ADMISSION, JOB
 - Practice: instant correct/wrong + explanation
 - Exam: timer (1 min/question), result + review
 - Student profile: name, mobile number, education class, school/college — saved on device and sent to API

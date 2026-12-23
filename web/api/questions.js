@@ -1,4 +1,4 @@
-// GET  /api/questions?category=SSC|HSC|JOB   -> JSON list of questions
+// GET  /api/questions?category=SSC|HSC|ADMISSION|JOB   -> JSON list of questions
 //      (omit category to get all; falls back to sample questions when
 //       DATABASE_URL is not configured)
 // POST /api/questions                          -> add a question (admin only)

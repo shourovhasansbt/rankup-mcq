@@ -52,7 +52,7 @@
   <svg width="56" height="56" viewBox="0 0 100 100" role="img" aria-label="RankUp MCQ logo"><rect width="100" height="100" rx="18" fill="#fff"/><rect x="8" y="10" width="84" height="8" rx="4" fill="#e53935"/><text x="50" y="52" text-anchor="middle" font-family="Arial Black,Arial" font-size="19" font-weight="900" fill="#111">RankUp↗</text><text x="50" y="78" text-anchor="middle" font-family="Arial" font-size="20" font-weight="800" letter-spacing="4" fill="#111">MCQ</text></svg>
   <div>
     <h1>Rank<span>Up</span> MCQ</h1>
-    <p>Admin Panel — SSC · HSC · JOB</p></div><button id="logoutBtn" style="margin:0 0 0 auto;display:none">Logout</button><div style="display:none">
+    <p>Admin Panel — SSC · HSC · ADMISSION · JOB</p></div><button id="logoutBtn" style="margin:0 0 0 auto;display:none">Logout</button><div style="display:none">
   </div>
 </header>
 
@@ -68,12 +68,12 @@
 <main id="panel" style="display:none">
   <section class="card"><h2>Subject যোগ করুন</h2>
     <form id="subjectForm"><div class="row">
-      <div><label>Category</label><select id="subCat"><option>SSC</option><option>HSC</option><option>JOB</option></select></div>
+      <div><label>Category</label><select id="subCat"><option>SSC</option><option>HSC</option><option>ADMISSION</option><option>JOB</option></select></div>
       <div><label>Subject-এর নাম</label><input id="subName" required placeholder="যেমন: Bangla"></div></div>
       <button type="submit">Subject যোগ করুন</button><div id="subStatus"></div></form></section>
   <section class="card"><h2>অধ্যায় যোগ করুন</h2>
     <form id="chapterForm"><div class="row">
-      <div><label>Category</label><select id="chCat"><option>SSC</option><option>HSC</option><option>JOB</option></select></div>
+      <div><label>Category</label><select id="chCat"><option>SSC</option><option>HSC</option><option>ADMISSION</option><option>JOB</option></select></div>
       <div><label>Subject</label><select id="chSubject"></select></div></div>
       <label>অধ্যায়ের নাম</label><input id="chName" required placeholder="যেমন: অধ্যায় ১">
       <button type="submit">অধ্যায় যোগ করুন</button><div id="chStatus"></div></form></section>
@@ -87,6 +87,7 @@
           <select id="category" required>
             <option value="SSC">SSC</option>
             <option value="HSC">HSC</option>
+            <option value="ADMISSION">ADMISSION</option>
             <option value="JOB">JOB</option>
           </select>
         </div>
@@ -120,6 +121,7 @@
       <button data-cat="" class="active">সব</button>
       <button data-cat="SSC">SSC</button>
       <button data-cat="HSC">HSC</button>
+      <button data-cat="ADMISSION">ADMISSION</button>
       <button data-cat="JOB">JOB</button>
     </div>
     <div id="list"><p class="empty">লোড হচ্ছে…</p></div>

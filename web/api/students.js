@@ -1,5 +1,5 @@
 // POST /api/students -> save/update a student profile
-// Body: { name, phone, class, school }   ("className" also accepted for class)
+// Body: { name, phone, education, school }   ("className" also accepted for class)
 // Same phone again = profile is updated, not duplicated.
 const { getDb, setCors, DB_MISSING } = require('./_db');
 
@@ -26,11 +26,14 @@ module.exports = async (req, res) => {
 
     const name = String(body.name || '').trim();
     const phone = String(body.phone || '').trim();
-    const className = String(body.class ?? body.className ?? '').trim();
+    const className = String(body.education ?? body.class ?? body.className ?? '').trim();
     const school = String(body.school || '').trim();
 
     if (!name) return res.status(400).json({ error: 'name is required.' });
     if (!phone) return res.status(400).json({ error: 'phone is required.' });
+    if (className && !['SSC','HSC','ADMISSION','JOB'].includes(className.toUpperCase())) {
+      return res.status(400).json({ error: 'Education must be SSC, HSC, ADMISSION or JOB.' });
+    }
     if (name.length > 120 || phone.length > 30 || className.length > 60 || school.length > 160) {
       return res.status(400).json({ error: 'A field is too long.' });
     }

@@ -1,7 +1,7 @@
 # RankUp MCQ — Web Admin + API
 
 Vercel-ready admin panel and JSON API for the RankUp MCQ app
-(SSC / HSC / JOB). Black/white/red branding, logo at `public/logo.png`.
+(SSC / HSC / ADMISSION / JOB). Black/white/red branding, logo at `public/logo.png`.
 
 ## Structure
 
@@ -50,7 +50,7 @@ no migration step.
 
 ## API
 
-### `GET /api/questions?category=SSC|HSC|JOB`
+### `GET /api/questions?category=SSC|HSC|ADMISSION|JOB`
 
 Returns a JSON array (omit `category` for all, newest first, max 500):
 
@@ -81,7 +81,7 @@ curl -X POST https://YOUR-APP.vercel.app/api/questions \
 ```
 
 Returns `201` with the created question. `401` = wrong/missing key,
-`400` = invalid body (category must be SSC/HSC/JOB, exactly 4 options,
+`400` = invalid body (category must be SSC/HSC/ADMISSION/JOB, exactly 4 options,
 `correctIndex` 0–3).
 
 ### `POST /api/students`
