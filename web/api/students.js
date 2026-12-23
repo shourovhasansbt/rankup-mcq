@@ -28,13 +28,17 @@ module.exports = async (req, res) => {
     const phone = String(body.phone || '').trim();
     const className = String(body.education ?? body.class ?? body.className ?? '').trim();
     const school = String(body.school || '').trim();
+    const email = String(body.email || '').trim().toLowerCase();
 
     if (!name) return res.status(400).json({ error: 'name is required.' });
     if (!phone) return res.status(400).json({ error: 'phone is required.' });
     if (className && !['SSC','HSC','ADMISSION','JOB'].includes(className.toUpperCase())) {
       return res.status(400).json({ error: 'Education must be SSC, HSC, ADMISSION or JOB.' });
     }
-    if (name.length > 120 || phone.length > 30 || className.length > 60 || school.length > 160) {
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      return res.status(400).json({ error: 'Valid email is required.' });
+    }
+    if (name.length > 120 || phone.length > 30 || email.length > 160 || className.length > 60 || school.length > 160) {
       return res.status(400).json({ error: 'A field is too long.' });
     }
 
@@ -44,15 +48,17 @@ module.exports = async (req, res) => {
     }
 
     const { rows } = await db.query(
-      `INSERT INTO students (name, phone, class_name, school)
-       VALUES ($1, $2, $3, $4)
+      // Name/phone/email are locked after first save: on conflict keep the
+      // stored name, and keep stored email unless it was empty (first add).
+      `INSERT INTO students (name, phone, email, class_name, school)
+       VALUES ($1, $2, $3, $4, $5)
        ON CONFLICT (phone) DO UPDATE
-         SET name = EXCLUDED.name,
+         SET email = CASE WHEN students.email = '' THEN EXCLUDED.email ELSE students.email END,
              class_name = EXCLUDED.class_name,
              school = EXCLUDED.school,
              updated_at = now()
-       RETURNING id, name, phone, class_name, school, created_at, updated_at`,
-      [name, phone, className, school]
+       RETURNING id, name, phone, email, class_name, school, created_at, updated_at`,
+      [name, phone, email, className, school]
     );
 
     const s = rows[0];
@@ -60,6 +66,7 @@ module.exports = async (req, res) => {
       id: s.id,
       name: s.name,
       phone: s.phone,
+      email: s.email,
       class: s.class_name,
       school: s.school,
       createdAt: s.created_at,

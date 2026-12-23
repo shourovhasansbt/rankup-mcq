@@ -44,6 +44,13 @@
   .q li.correct::after{content:" ✓";color:#ff5a52}
   .q .exp{font-size:13.5px;color:var(--muted);margin-top:8px}
   .empty{color:var(--muted);font-size:14.5px;padding:10px 0}
+  .q .actions{display:flex;gap:8px;margin-top:10px}
+  .q .actions button{margin:0;padding:7px 16px;font-size:13.5px}
+  .q .actions .del{background:var(--white);color:var(--red);border:1.5px solid var(--red)}
+  #cancelEdit{display:none;background:var(--white);color:var(--black);border:1.5px solid var(--black);margin-left:8px}
+  #preview{margin-top:14px;border:1.5px dashed var(--line);border-radius:11px;padding:14px 16px;display:none}
+  #preview h4{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px}
+  sup,sub{font-size:.68em}
   @media(max-width:640px){.row{grid-template-columns:1fr}header h1{font-size:18px}}
 </style>
 </head>
@@ -78,7 +85,7 @@
       <label>অধ্যায়ের নাম</label><input id="chName" required placeholder="যেমন: অধ্যায় ১">
       <button type="submit">অধ্যায় যোগ করুন</button><div id="chStatus"></div></form></section>
   <section class="card">
-    <h2>নতুন MCQ যোগ করুন</h2>
+    <h2 id="formTitle">নতুন MCQ যোগ করুন</h2>
     <form id="addForm">
 
       <div class="row">
@@ -100,6 +107,7 @@
 
       <label for="question">Question</label>
       <textarea id="question" required placeholder="প্রশ্ন লিখুন"></textarea>
+      <p class="hint">Math power/subscript: <code>x^2</code> → x<sup>2</sup>, <code>x^{10}</code> → x<sup>10</sup>, <code>H_2O</code> → H<sub>2</sub>O, <code>v^2=u^2+2as</code></p>
 
       <label>Options — সঠিক উত্তরের পাশের বাটনে টিক দিন</label>
       <div class="opt"><b>A</b><input type="radio" name="correct" value="0" checked><input class="option" required placeholder="Option A"></div>
@@ -110,7 +118,9 @@
       <label for="explanation">Explanation (ঐচ্ছিক)</label>
       <textarea id="explanation" placeholder="উত্তরের ব্যাখ্যা"></textarea>
 
+      <div id="preview"><h4>Preview</h4><div id="previewBody"></div></div>
       <button type="submit" id="submitBtn">MCQ যোগ করুন</button>
+      <button type="button" id="cancelEdit">Cancel Edit</button>
       <div id="status"></div>
     </form>
   </section>
@@ -133,6 +143,13 @@ const $=(s)=>document.querySelector(s);
 const esc=(s)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let token=sessionStorage.getItem('rankupToken')||'';
 let currentCat='';
+let editingId=null, listData=[];
+// x^2 / x^{10} -> superscript, H_2O / H_{2}O -> subscript (input escaped first)
+const fmtMath=(s)=>esc(s)
+  .replace(/\^\{([^}]+)\}/g,'<sup>$1</sup>')
+  .replace(/_\{([^}]+)\}/g,'<sub>$1</sub>')
+  .replace(/\^(-?\d+|[A-Za-z])/g,'<sup>$1</sup>')
+  .replace(/_(-?\d+|[A-Za-z])/g,'<sub>$1</sub>');
 const authHeaders=()=>({'Content-Type':'application/json','Authorization':'Bearer '+token});
 function showPanel(){ $('#loginCard').style.display=token?'none':'block'; $('#panel').style.display=token?'grid':'none'; $('#logoutBtn').style.display=token?'block':'none'; if(token){refreshSubjects();loadList();} }
 $('#logoutBtn').onclick=()=>{token='';sessionStorage.removeItem('rankupToken');showPanel();};
@@ -160,6 +177,9 @@ function status(el,ok,msg){el.className=ok?'ok':'err';el.style.display='block';e
 async function post(url,payload){const r=await fetch(url,{method:'POST',headers:authHeaders(),body:JSON.stringify(payload)});
   const d=await r.json().catch(()=>({}));if(r.status===401){token='';sessionStorage.removeItem('rankupToken');showPanel();}
   if(!r.ok)throw new Error(d.error||('HTTP '+r.status));return d;}
+async function send(method,url,payload){const r=await fetch(url,{method,headers:authHeaders(),body:payload?JSON.stringify(payload):undefined});
+  const d=await r.json().catch(()=>({}));if(r.status===401){token='';sessionStorage.removeItem('rankupToken');showPanel();}
+  if(!r.ok)throw new Error(d.error||('HTTP '+r.status));return d;}
 $('#subjectForm').addEventListener('submit',async e=>{e.preventDefault();
   try{await post('/api/subjects',{category:$('#subCat').value,name:$('#subName').value.trim()});
   status($('#subStatus'),true,'✓ Subject যোগ হয়েছে');$('#subName').value='';refreshSubjects();}
@@ -170,18 +190,86 @@ $('#chapterForm').addEventListener('submit',async e=>{e.preventDefault();
   catch(err){status($('#chStatus'),false,'যোগ করা যায়নি: '+err.message);}});
 async function loadList(){const list=$('#list');list.innerHTML='<p class="empty">লোড হচ্ছে…</p>';
   try{const data=await apiGet('/api/questions'+(currentCat?'?category='+currentCat:''));
+  listData=data;
   if(!data.length){list.innerHTML='<p class="empty">কোনো প্রশ্ন নেই।</p>';return;}
-  list.innerHTML=data.map(q=>`<article class="q"><div class="meta">${esc(q.category)}${q.subject?' · '+esc(q.subject):''}${q.chapter?' · '+esc(q.chapter):''}</div><h3>${esc(q.question)}</h3><ol>${(q.options||[]).map((o,i)=>`<li class="${i===q.correctIndex?'correct':''}">${'ABCD'[i]}. ${esc(o)}</li>`).join('')}</ol>${q.explanation?`<p class="exp">ব্যাখ্যা: ${esc(q.explanation)}</p>`:''}</article>`).join('');}
+  list.innerHTML=data.map(q=>`<article class="q"><div class="meta">${esc(q.category)}${q.subject?' · '+esc(q.subject):''}${q.chapter?' · '+esc(q.chapter):''} · ID ${esc(q.id)}</div><h3>${fmtMath(q.question)}</h3><ol>${(q.options||[]).map((o,i)=>`<li class="${i===q.correctIndex?'correct':''}">${'ABCD'[i]}. ${fmtMath(o)}</li>`).join('')}</ol>${q.explanation?`<p class="exp">ব্যাখ্যা: ${fmtMath(q.explanation)}</p>`:''}${Number.isInteger(q.id)?`<div class="actions"><button type="button" data-edit="${q.id}">✏️ Edit</button><button type="button" class="del" data-del="${q.id}">🗑 Delete</button></div>`:''}</article>`).join('');}
   catch(e){list.innerHTML='<p class="empty">লোড করা যায়নি: '+esc(e.message)+'</p>';}}
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-cat]');if(!b)return;
   document.querySelectorAll('#tabs button').forEach(x=>x.classList.remove('active'));b.classList.add('active');currentCat=b.dataset.cat;loadList();});
+function updatePreview(){
+  const q=$('#question').value.trim();
+  const opts=[...document.querySelectorAll('.option')].map(i=>i.value.trim());
+  const exp=$('#explanation').value.trim();
+  const box=$('#preview');
+  if(!q&&!opts.some(Boolean)&&!exp){box.style.display='none';return;}
+  box.style.display='block';
+  $('#previewBody').innerHTML=(q?`<h3 style="font-size:16px;margin-bottom:9px">${fmtMath(q)}</h3>`:'')
+    +'<ol style="list-style:none;display:grid;gap:5px;font-size:14.5px">'
+    +opts.map((o,i)=>o?`<li style="padding:6px 10px;border-radius:7px;background:var(--grey)">${'ABCD'[i]}. ${fmtMath(o)}</li>`:'').join('')
+    +'</ol>'+(exp?`<p class="exp" style="font-size:13.5px;color:var(--muted);margin-top:8px">ব্যাখ্যা: ${fmtMath(exp)}</p>`:'');
+}
+['question','explanation'].forEach(id=>$('#'+id).addEventListener('input',updatePreview));
+document.querySelectorAll('.option').forEach(i=>i.addEventListener('input',updatePreview));
+function setEditing(id){
+  editingId=id;
+  $('#formTitle').textContent=id?'MCQ Edit করুন (ID: '+id+')':'নতুন MCQ যোগ করুন';
+  $('#submitBtn').textContent=id?'Save Edit':'MCQ যোগ করুন';
+  $('#cancelEdit').style.display=id?'inline-block':'none';
+}
+function resetForm(){
+  setEditing(null);
+  $('#question').value='';$('#explanation').value='';
+  document.querySelectorAll('.option').forEach(i=>i.value='');
+  updatePreview();
+}
+$('#cancelEdit').onclick=resetForm;
+async function ensureOption(sel,value){
+  if(value&&![...sel.options].some(o=>o.value===value)){
+    const o=document.createElement('option');o.value=value;o.textContent=value;sel.appendChild(o);
+  }
+  if(value)sel.value=value;
+}
+$('#list').addEventListener('click',async e=>{
+  const eb=e.target.closest('button[data-edit]'), db=e.target.closest('button[data-del]');
+  if(eb){
+    const q=listData.find(x=>x.id===Number(eb.dataset.edit));if(!q)return;
+    $('#category').value=q.category;
+    await refreshSubjects();
+    await ensureOption($('#subject'),q.subject||'');
+    await fillChapters(q.category,$('#subject').value,$('#chapter'));
+    await ensureOption($('#chapter'),q.chapter||'');
+    $('#question').value=q.question||'';
+    document.querySelectorAll('.option').forEach((inp,i)=>inp.value=(q.options||[])[i]||'');
+    const radio=document.querySelector(`input[name=correct][value="${q.correctIndex}"]`);
+    if(radio)radio.checked=true;
+    $('#explanation').value=q.explanation||'';
+    setEditing(q.id);updatePreview();
+    $('#addForm').scrollIntoView({behavior:'smooth'});
+  }
+  if(db){
+    const id=Number(db.dataset.del);
+    if(!confirm('এই MCQ delete করবে? (ID: '+id+')'))return;
+    db.disabled=true;
+    try{await send('DELETE','/api/questions?id='+id);
+      if(editingId===id)resetForm();
+      loadList();}
+    catch(err){alert('Delete করা যায়নি: '+err.message);db.disabled=false;}
+  }
+});
 $('#addForm').addEventListener('submit',async e=>{e.preventDefault();const btn=$('#submitBtn');btn.disabled=true;
   const payload={category:$('#category').value,subject:$('#subject').value,chapter:$('#chapter').value,
     question:$('#question').value.trim(),options:[...document.querySelectorAll('.option')].map(i=>i.value.trim()),
     correctIndex:Number(document.querySelector('input[name=correct]:checked').value),explanation:$('#explanation').value.trim()};
-  try{const d=await post('/api/questions',payload);status($('#status'),true,'✓ MCQ যোগ হয়েছে (ID: '+d.id+')');
-    $('#question').value='';$('#explanation').value='';document.querySelectorAll('.option').forEach(i=>i.value='');loadList();}
-  catch(err){status($('#status'),false,'যোগ করা যায়নি: '+err.message);}
+  try{
+    if(editingId){
+      const d=await send('PUT','/api/questions?id='+editingId,payload);
+      status($('#status'),true,'✓ MCQ edit save হয়েছে (ID: '+d.id+')');
+    }else{
+      const d=await post('/api/questions',payload);
+      status($('#status'),true,'✓ MCQ যোগ হয়েছে (ID: '+d.id+')');
+    }
+    resetForm();loadList();}
+  catch(err){status($('#status'),false,(editingId?'Edit save':'যোগ')+' করা যায়নি: '+err.message);}
   finally{btn.disabled=false;}});
 showPanel();
 </script>

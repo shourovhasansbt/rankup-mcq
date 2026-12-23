@@ -153,6 +153,56 @@ Future<List<Question>> loadQuestions(String category,
 }
 
 
+
+/// Renders math notation: x^2, x^{10}, H_2O, H_{2}O, v^2=u^2+2as
+class MathText extends StatelessWidget {
+  final String text;
+  final TextStyle? style;
+  const MathText(this.text, {super.key, this.style});
+  @override
+  Widget build(BuildContext context) {
+    final base = style ?? DefaultTextStyle.of(context).style;
+    final size = base.fontSize ?? 16;
+    final spans = <InlineSpan>[];
+    var buf = StringBuffer();
+    void flush() {
+      if (buf.isNotEmpty) { spans.add(TextSpan(text: buf.toString(), style: base)); buf = StringBuffer(); }
+    }
+    var i = 0;
+    while (i < text.length) {
+      final ch = text[i];
+      if ((ch == '^' || ch == '_') && i + 1 < text.length) {
+        String? token; var end = i + 1;
+        if (text[i + 1] == '{') {
+          final close = text.indexOf('}', i + 2);
+          if (close > i + 2) { token = text.substring(i + 2, close); end = close + 1; }
+        } else {
+          final m = RegExp(r'-?\d+|[A-Za-z]').matchAsPrefix(text, i + 1);
+          if (m != null) { token = m.group(0); end = m.end; }
+        }
+        if (token != null && token.isNotEmpty) {
+          flush();
+          final sup = ch == '^';
+          spans.add(WidgetSpan(
+            alignment: PlaceholderAlignment.baseline,
+            baseline: TextBaseline.alphabetic,
+            child: Transform.translate(
+              offset: Offset(0, sup ? -size * 0.38 : size * 0.18),
+              child: Text(token, style: base.copyWith(fontSize: size * 0.68)),
+            ),
+          ));
+          i = end;
+          continue;
+        }
+      }
+      buf.write(ch);
+      i++;
+    }
+    flush();
+    return Text.rich(TextSpan(children: spans), style: base);
+  }
+}
+
 class GatePage extends StatefulWidget {
   const GatePage({super.key});
   @override
@@ -187,18 +237,23 @@ class LoginPage extends StatefulWidget {
 }
 class _LoginPageState extends State<LoginPage> {
   final name = TextEditingController(), phone = TextEditingController(),
-      school = TextEditingController();
+      email = TextEditingController(), school = TextEditingController();
   String? education;
   String error = '';
   Future<void> login() async {
     if (name.text.trim().isEmpty || phone.text.trim().isEmpty ||
-        education == null || school.text.trim().isEmpty) {
-      setState(() => error = 'সব তথ্য দাও: নাম, number, education, school');
+        email.text.trim().isEmpty || education == null || school.text.trim().isEmpty) {
+      setState(() => error = 'সব তথ্য দাও: নাম, number, email, education, school');
+      return;
+    }
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email.text.trim())) {
+      setState(() => error = 'সঠিক email দাও');
       return;
     }
     final p = await SharedPreferences.getInstance();
     await p.setString('name', name.text.trim());
     await p.setString('phone', phone.text.trim());
+    await p.setString('email', email.text.trim());
     await p.setString('class', education!);
     await p.setString('education', education!);
     await p.setString('school', school.text.trim());
@@ -206,6 +261,7 @@ class _LoginPageState extends State<LoginPage> {
       await http.post(Uri.parse('$apiBase/students'),
           headers: {'Content-Type': 'application/json'},
           body: jsonEncode({'name': name.text.trim(), 'phone': phone.text.trim(),
+            'email': email.text.trim(),
             'class': education, 'education': education, 'school': school.text.trim()}))
           .timeout(const Duration(seconds: 8));
     } catch (_) {}
@@ -229,6 +285,7 @@ class _LoginPageState extends State<LoginPage> {
           for (final f in [
             (name, 'Student Name', Icons.person, TextInputType.name),
             (phone, 'Number (Mobile)', Icons.phone, TextInputType.phone),
+            (email, 'Email', Icons.email, TextInputType.emailAddress),
             (school, 'School / College Name', Icons.school, TextInputType.text),
           ])
             Padding(padding: const EdgeInsets.only(bottom: 14),
@@ -429,9 +486,90 @@ class ModePage extends StatelessWidget {
           onTap: () => Navigator.push(
               context,
               MaterialPageRoute(
-                  builder: (_) =>
-                      QuizPage(category: category, subject: subject, chapter: chapter, exam: exam))),
+                  builder: (_) => exam
+                      ? ExamSetupPage(category: category, subject: subject, chapter: chapter)
+                      : QuizPage(category: category, subject: subject, chapter: chapter, exam: false))),
         ),
+      );
+}
+
+
+class ExamSetupPage extends StatefulWidget {
+  final String category, subject, chapter;
+  const ExamSetupPage({super.key, required this.category, this.subject = '', this.chapter = ''});
+  @override
+  State<ExamSetupPage> createState() => _ExamSetupPageState();
+}
+class _ExamSetupPageState extends State<ExamSetupPage> {
+  List<Question> all = [];
+  bool loading = true;
+  int count = 10, minutes = 10;
+  @override
+  void initState() {
+    super.initState();
+    loadQuestions(widget.category, subject: widget.subject, chapter: widget.chapter).then((v) {
+      if (!mounted) return;
+      setState(() {
+        all = v; loading = false;
+        count = v.length < 10 ? v.length : 10;
+        minutes = count == 0 ? 10 : count;
+      });
+    });
+  }
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('Exam Setup')),
+        body: loading
+            ? const Center(child: CircularProgressIndicator(color: red))
+            : all.isEmpty
+                ? const Center(child: Text('কোনো MCQ পাওয়া যায়নি'))
+                : ListView(padding: const EdgeInsets.all(16), children: [
+                    Text('${widget.category} · ${widget.subject} · ${widget.chapter}',
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+                    const SizedBox(height: 6),
+                    Text('মোট MCQ আছে: ${all.length}টি'),
+                    const SizedBox(height: 22),
+                    Text('কয়টা MCQ-তে exam দিবে?  $countটি',
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                    Slider(value: count.toDouble(), min: 1, max: all.length.toDouble(),
+                        divisions: all.length > 1 ? all.length - 1 : 1, activeColor: red,
+                        label: '$count',
+                        onChanged: (v) => setState(() => count = v.round())),
+                    Wrap(spacing: 8, children: [
+                      for (final n in [5, 10, 15, 20, 25, 30, 50])
+                        if (n <= all.length)
+                          ChoiceChip(label: Text('$nটি'), selected: count == n,
+                              onSelected: (_) => setState(() => count = n)),
+                      ChoiceChip(label: const Text('সব'), selected: count == all.length,
+                          onSelected: (_) => setState(() => count = all.length)),
+                    ]),
+                    const SizedBox(height: 26),
+                    Text('কত মিনিট সময়?  $minutes মিনিট',
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                    Slider(value: minutes.toDouble(), min: 1, max: 180,
+                        divisions: 179, activeColor: red, label: '$minutes',
+                        onChanged: (v) => setState(() => minutes = v.round())),
+                    Wrap(spacing: 8, children: [
+                      for (final n in [5, 10, 15, 20, 30, 45, 60, 90, 120])
+                        ChoiceChip(label: Text('$n মিনিট'), selected: minutes == n,
+                            onSelected: (_) => setState(() => minutes = n)),
+                    ]),
+                    const SizedBox(height: 30),
+                    FilledButton(
+                      style: FilledButton.styleFrom(backgroundColor: black,
+                          padding: const EdgeInsets.symmetric(vertical: 16)),
+                      onPressed: () {
+                        final qs = [...all]..shuffle();
+                        Navigator.pushReplacement(context, MaterialPageRoute(
+                            builder: (_) => QuizPage(
+                                category: widget.category, subject: widget.subject,
+                                chapter: widget.chapter, exam: true,
+                                presetQuestions: qs.take(count).toList(),
+                                examMinutes: minutes)));
+                      },
+                      child: Text('Exam শুরু করো ($count MCQ · $minutes মিনিট)'),
+                    ),
+                  ]),
       );
 }
 
@@ -444,14 +582,18 @@ class ProfilePage extends StatefulWidget {
 class _ProfilePageState extends State<ProfilePage> {
   final name = TextEditingController(),
       phone = TextEditingController(),
+      email = TextEditingController(),
       school = TextEditingController();
   String? education;
+  bool hasEmail = false;
   @override
   void initState() {
     super.initState();
     SharedPreferences.getInstance().then((p) {
       name.text = p.getString('name') ?? '';
       phone.text = p.getString('phone') ?? '';
+      email.text = p.getString('email') ?? '';
+      hasEmail = email.text.isNotEmpty;
       final saved = p.getString('education') ?? p.getString('class') ?? '';
       education = categories.contains(saved) ? saved : null;
       school.text = p.getString('school') ?? '';
@@ -459,10 +601,37 @@ class _ProfilePageState extends State<ProfilePage> {
     });
   }
 
-  Future<void> save() async {
+  Future<void> logout() async {
+    final ok = await showDialog<bool>(context: context, builder: (_) => AlertDialog(
+          title: const Text('Logout করবে?'),
+          content: const Text('Logout করলে আবার login page আসবে।'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('না')),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Logout')),
+          ]));
+    if (ok != true) return;
     final p = await SharedPreferences.getInstance();
-    await p.setString('name', name.text.trim());
-    await p.setString('phone', phone.text.trim());
+    for (final k in ['name', 'phone', 'email', 'class', 'education', 'school']) {
+      await p.remove(k);
+    }
+    if (mounted) {
+      Navigator.pushAndRemoveUntil(context,
+          MaterialPageRoute(builder: (_) => const LoginPage()), (_) => false);
+    }
+  }
+
+  Future<void> save() async {
+    if (!hasEmail && email.text.trim().isNotEmpty &&
+        !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email.text.trim())) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('সঠিক email দাও')));
+      return;
+    }
+    final p = await SharedPreferences.getInstance();
+    // Name, number, email locked — only education/school (and first-time email) save.
+    if (!hasEmail && email.text.trim().isNotEmpty) {
+      await p.setString('email', email.text.trim());
+    }
     await p.setString('class', education ?? '');
     await p.setString('education', education ?? '');
     await p.setString('school', school.text.trim());
@@ -473,6 +642,7 @@ class _ProfilePageState extends State<ProfilePage> {
               body: jsonEncode({
                 'name': name.text.trim(),
                 'phone': phone.text.trim(),
+                'email': email.text.trim(),
                 'class': education ?? '', 'education': education ?? '',
                 'school': school.text.trim(),
               }))
@@ -490,21 +660,29 @@ class _ProfilePageState extends State<ProfilePage> {
         appBar: AppBar(title: const Text('Student Profile')),
         body: ListView(padding: const EdgeInsets.all(16), children: [
           for (final f in [
-            (name, 'Student Name', Icons.person),
-            (phone, 'Number (Mobile)', Icons.phone),
-            (school, 'School / College Name', Icons.school),
+            (name, 'Student Name', Icons.person, true),
+            (phone, 'Number (Mobile)', Icons.phone, true),
+            (email, 'Email', Icons.email, hasEmail),
+            (school, 'School / College Name', Icons.school, false),
           ])
             Padding(
               padding: const EdgeInsets.only(bottom: 14),
               child: TextField(
                   controller: f.$1,
+                  readOnly: f.$4,
+                  enabled: !f.$4,
+                  keyboardType: f.$3 == Icons.email
+                      ? TextInputType.emailAddress
+                      : TextInputType.text,
                   decoration: InputDecoration(
                       labelText: f.$2,
+                      helperText: f.$4 ? 'এটা change করা যাবে না' : null,
+                      suffixIcon: f.$4 ? const Icon(Icons.lock, size: 18) : null,
                       prefixIcon: Icon(f.$3),
                       border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14)),
                       filled: true,
-                      fillColor: Colors.white)),
+                      fillColor: f.$4 ? const Color(0xFFEEEEEE) : Colors.white)),
             ),
           Padding(padding: const EdgeInsets.only(bottom: 14),
             child: DropdownButtonFormField<String>(
@@ -519,6 +697,14 @@ class _ProfilePageState extends State<ProfilePage> {
               style: FilledButton.styleFrom(backgroundColor: black),
               onPressed: save,
               child: const Text('Save Profile')),
+          const SizedBox(height: 14),
+          OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(foregroundColor: red,
+                  side: const BorderSide(color: red),
+                  padding: const EdgeInsets.symmetric(vertical: 14)),
+              onPressed: logout,
+              icon: const Icon(Icons.logout),
+              label: const Text('Logout')),
         ]),
       );
 }
@@ -526,7 +712,9 @@ class _ProfilePageState extends State<ProfilePage> {
 class QuizPage extends StatefulWidget {
   final String category, subject, chapter;
   final bool exam;
-  const QuizPage({super.key, required this.category, this.subject = '', this.chapter = '', required this.exam});
+  final List<Question>? presetQuestions;
+  final int? examMinutes;
+  const QuizPage({super.key, required this.category, this.subject = '', this.chapter = '', required this.exam, this.presetQuestions, this.examMinutes});
   @override
   State<QuizPage> createState() => _QuizPageState();
 }
@@ -541,12 +729,16 @@ class _QuizPageState extends State<QuizPage> {
   @override
   void initState() {
     super.initState();
-    loadQuestions(widget.category, subject: widget.subject, chapter: widget.chapter).then((v) {
+    (widget.presetQuestions != null
+            ? Future<List<Question>>.value(widget.presetQuestions!)
+            : loadQuestions(widget.category,
+                subject: widget.subject, chapter: widget.chapter))
+        .then((v) {
       if (!mounted) return;
       setState(() {
         qs = v;
         loading = false;
-        seconds = v.length * 60;
+        seconds = (widget.examMinutes ?? v.length) * 60;
       });
       if (widget.exam) {
         timer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -614,7 +806,7 @@ class _QuizPageState extends State<QuizPage> {
               children: [
                 Chip(label: Text('${q.subject}${q.chapter.isEmpty ? '' : ' · ${q.chapter}'}')),
                 const SizedBox(height: 10),
-                Text(q.text,
+                MathText(q.text,
                     style: const TextStyle(
                         fontSize: 20, fontWeight: FontWeight.w800)),
               ]),
@@ -636,7 +828,7 @@ class _QuizPageState extends State<QuizPage> {
                   backgroundColor: selected == i ? red : black,
                   child: Text('ABCD'[i],
                       style: const TextStyle(color: Colors.white))),
-              title: Text(q.options[i]),
+              title: MathText(q.options[i]),
               trailing: !widget.exam && selected != null && i == q.correct
                   ? const Icon(Icons.check_circle, color: Colors.green)
                   : null,
@@ -650,7 +842,7 @@ class _QuizPageState extends State<QuizPage> {
           Card(
               child: Padding(
             padding: const EdgeInsets.all(16),
-            child: Text(
+            child: MathText(
                 selected == q.correct
                     ? '✅ সঠিক! ${q.explanation}'
                     : '❌ ভুল। সঠিক: ${q.options[q.correct]}। ${q.explanation}'),
@@ -712,8 +904,8 @@ class _QuizPageState extends State<QuizPage> {
                       : Icons.cancel,
                   color:
                       answers[i] == qs[i].correct ? Colors.green : red),
-              title: Text(qs[i].text),
-              subtitle: Text(
+              title: MathText(qs[i].text),
+              subtitle: MathText(
                   'তোমার: ${answers[i] == null ? "দাওনি" : qs[i].options[answers[i]!]} • সঠিক: ${qs[i].options[qs[i].correct]}\n${qs[i].explanation}'),
             )),
           const SizedBox(height: 14),
