@@ -8,7 +8,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: '17'}
       - uses: subosito/flutter-action@v2
-        with: {channel: stable}
+        with: {channel: stable, flutter-version: '3.24.5'}
       - name: Generate placeholder icons and logo (binaries not in repo)
         run: |
           python3 - <<'PYEOF'
