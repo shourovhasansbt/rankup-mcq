@@ -1,0 +1,1 @@
+{"dependencies":{"pg":"^8.13.1"},"description":"RankUp MCQ admin panel + API (Vercel serverless, Postgres/Neon)","engines":{"node":">=18"},"name":"rankup-mcq-web","private":true,"scripts":{"check":"node --check api/_db.js && node --check api/questions.js && node --check api/students.js","dev":"vercel dev"},"version":"1.0.0"}
