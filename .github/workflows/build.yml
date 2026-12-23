@@ -44,5 +44,4 @@ jobs:
         env: {GH_TOKEN: '${{ github.token }}'}
         run: |
           cp build/app/outputs/flutter-apk/app-release.apk RankUpMCQ-final.apk
-          cp build/app/outputs/bundle/release/app-release.aab RankUpMCQ-final.aab
-          gh release create v1.0.1 RankUpMCQ-final.apk RankUpMCQ-final.aab --title 'RankUp MCQ Final' --notes 'Final APK and AAB' || gh release upload v1.0.1 RankUpMCQ-final.apk RankUpMCQ-final.aab --clobber
+          gh release create v1.0.2 RankUpMCQ-final.apk --title 'RankUp MCQ Final v1.0.2' --notes 'Final APK and AAB' || gh release upload v1.0.2 RankUpMCQ-final.apk --clobber
