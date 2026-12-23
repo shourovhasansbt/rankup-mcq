@@ -39,8 +39,8 @@ jobs:
           name: rankup-mcq-release
           path: |
             build/app/outputs/flutter-apk/app-release.apk
-            build/app/outputs/bundle/release/app-release.aab
-      - name: Publish APK and AAB to GitHub Release
+            
+      - name: Publish APK to GitHub Release
         env: {GH_TOKEN: '${{ github.token }}'}
         run: |
           cp build/app/outputs/flutter-apk/app-release.apk RankUpMCQ-final.apk
