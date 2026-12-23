@@ -35,6 +35,23 @@ async function ensureTables(p) {
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
     CREATE INDEX IF NOT EXISTS idx_questions_category ON questions (category, id DESC);
+    CREATE TABLE IF NOT EXISTS subjects (
+      id SERIAL PRIMARY KEY,
+      category TEXT NOT NULL CHECK (category IN ('SSC', 'HSC', 'JOB')),
+      name TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      UNIQUE(category, name)
+    );
+    CREATE TABLE IF NOT EXISTS chapters (
+      id SERIAL PRIMARY KEY,
+      subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      UNIQUE(subject_id, name)
+    );
+    ALTER TABLE questions ADD COLUMN IF NOT EXISTS chapter TEXT NOT NULL DEFAULT '';
+    ALTER TABLE questions ADD COLUMN IF NOT EXISTS subject_id INTEGER REFERENCES subjects(id);
+    ALTER TABLE questions ADD COLUMN IF NOT EXISTS chapter_id INTEGER REFERENCES chapters(id);
     CREATE TABLE IF NOT EXISTS students (
       id SERIAL PRIMARY KEY,
       name TEXT NOT NULL,
@@ -68,7 +85,7 @@ const sampleQuestions = [
   {
     id: 'sample-1',
     category: 'SSC',
-    subject: 'Bangla',
+    subject: 'Bangla', chapter: 'অধ্যায় ১',
     question: 'বাংলাদেশের জাতীয় কবি কে?',
     options: ['রবীন্দ্রনাথ ঠাকুর', 'কাজী নজরুল ইসলাম', 'জসীমউদ্দীন', 'সুকান্ত ভট্টাচার্য'],
     correctIndex: 1,
@@ -77,7 +94,7 @@ const sampleQuestions = [
   {
     id: 'sample-2',
     category: 'SSC',
-    subject: 'Math',
+    subject: 'Math', chapter: 'অধ্যায় ১',
     question: 'If x + 5 = 12, what is x?',
     options: ['5', '6', '7', '8'],
     correctIndex: 2,
@@ -86,7 +103,7 @@ const sampleQuestions = [
   {
     id: 'sample-3',
     category: 'HSC',
-    subject: 'ICT',
+    subject: 'ICT', chapter: 'অধ্যায় ১',
     question: 'Which of the following is a volatile memory?',
     options: ['ROM', 'RAM', 'Hard Disk', 'SSD'],
     correctIndex: 1,
@@ -95,7 +112,7 @@ const sampleQuestions = [
   {
     id: 'sample-4',
     category: 'HSC',
-    subject: 'Physics',
+    subject: 'Physics', chapter: 'অধ্যায় ১',
     question: 'What is the SI unit of force?',
     options: ['Joule', 'Watt', 'Newton', 'Pascal'],
     correctIndex: 2,
@@ -104,7 +121,7 @@ const sampleQuestions = [
   {
     id: 'sample-5',
     category: 'JOB',
-    subject: 'General Knowledge',
+    subject: 'General Knowledge', chapter: 'অধ্যায় ১',
     question: 'বাংলাদেশের রাজধানী কোনটি?',
     options: ['চট্টগ্রাম', 'খুলনা', 'ঢাকা', 'রাজশাহী'],
     correctIndex: 2,
@@ -113,7 +130,7 @@ const sampleQuestions = [
   {
     id: 'sample-6',
     category: 'JOB',
-    subject: 'English',
+    subject: 'English', chapter: 'অধ্যায় ১',
     question: 'Choose the correct synonym of "Rapid".',
     options: ['Slow', 'Fast', 'Weak', 'Calm'],
     correctIndex: 1,
@@ -124,7 +141,7 @@ const sampleQuestions = [
 function setCors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-admin-key');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-admin-key, Authorization');
 }
 
 function rowToQuestion(row) {
@@ -132,6 +149,9 @@ function rowToQuestion(row) {
     id: row.id,
     category: row.category,
     subject: row.subject,
+    chapter: row.chapter || '',
+    subjectId: row.subject_id || null,
+    chapterId: row.chapter_id || null,
     question: row.question,
     options: row.options,
     correctIndex: row.correct_index,
@@ -140,4 +160,16 @@ function rowToQuestion(row) {
   };
 }
 
-module.exports = { getDb, sampleQuestions, CATEGORIES, setCors, rowToQuestion };
+const sampleSubjects = [
+  {id:'s-ssc-bangla',category:'SSC',name:'Bangla'},{id:'s-ssc-math',category:'SSC',name:'Math'},
+  {id:'s-ssc-english',category:'SSC',name:'English'},{id:'s-ssc-science',category:'SSC',name:'Science'},
+  {id:'s-ssc-ict',category:'SSC',name:'ICT'},
+  {id:'s-hsc-physics',category:'HSC',name:'Physics'},{id:'s-hsc-chemistry',category:'HSC',name:'Chemistry'},
+  {id:'s-hsc-biology',category:'HSC',name:'Biology'},{id:'s-hsc-math',category:'HSC',name:'Math'},
+  {id:'s-hsc-bangla',category:'HSC',name:'Bangla'},{id:'s-hsc-ict',category:'HSC',name:'ICT'},
+  {id:'s-job-bangla',category:'JOB',name:'Bangla'},{id:'s-job-math',category:'JOB',name:'Math'},
+  {id:'s-job-english',category:'JOB',name:'English'},{id:'s-job-gk',category:'JOB',name:'General Knowledge'},
+  {id:'s-job-ict',category:'JOB',name:'ICT'},
+];
+const DB_MISSING = { error: 'Database এখনো connect হয়নি (Vercel-এ DATABASE_URL সেট করতে হবে), তাই save করা যাচ্ছে না।', code: 'DB_NOT_CONFIGURED' };
+module.exports = { getDb, sampleQuestions, sampleSubjects, CATEGORIES, setCors, rowToQuestion, DB_MISSING };

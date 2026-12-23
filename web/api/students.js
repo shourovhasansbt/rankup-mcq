@@ -1,7 +1,7 @@
 // POST /api/students -> save/update a student profile
 // Body: { name, phone, class, school }   ("className" also accepted for class)
 // Same phone again = profile is updated, not duplicated.
-const { getDb, setCors } = require('./_db');
+const { getDb, setCors, DB_MISSING } = require('./_db');
 
 function parseBody(req) {
   if (!req.body) return {};
@@ -37,9 +37,7 @@ module.exports = async (req, res) => {
 
     const db = await getDb();
     if (!db) {
-      return res.status(503).json({
-        error: 'DATABASE_URL is not configured; cannot save profiles yet.',
-      });
+      return res.status(503).json(DB_MISSING);
     }
 
     const { rows } = await db.query(

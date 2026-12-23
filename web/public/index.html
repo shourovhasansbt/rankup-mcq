@@ -29,9 +29,9 @@
   button:hover{background:#b90500}
   button:disabled{opacity:.55;cursor:wait}
   .hint{font-size:12.5px;color:var(--muted);margin-top:6px}
-  #status{margin-top:12px;font-size:14px;font-weight:600;display:none;padding:10px 12px;border-radius:9px}
-  #status.ok{display:block;background:#e8f7ee;color:#116b33}
-  #status.err{display:block;background:#fdecea;color:#a30d07}
+  #status,#loginStatus,#subStatus,#chStatus{margin-top:12px;font-size:14px;font-weight:600;display:none;padding:10px 12px;border-radius:9px}
+  #status.ok,#loginStatus.ok,#subStatus.ok,#chStatus.ok{display:block;background:#e8f7ee;color:#116b33}
+  #status.err,#loginStatus.err,#subStatus.err,#chStatus.err{display:block;background:#fdecea;color:#a30d07}
   .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
   .tabs button{margin:0;background:var(--white);color:var(--black);border:1.5px solid var(--black);padding:8px 18px}
   .tabs button.active{background:var(--black);color:var(--white);border-color:var(--black);box-shadow:inset 0 -3px 0 var(--red)}
@@ -49,20 +49,37 @@
 </head>
 <body>
 <header>
-  <svg width="56" height="56" viewBox="0 0 100 100" role="img" aria-label="RankUp MCQ logo"><rect width="100" height="100" rx="18" fill="#fff"/><rect x="8" y="10" width="84" height="8" rx="4" fill="#e53935"/><text x="50" y="52" text-anchor="middle" font-family="Arial Black,Arial" font-size="24" font-weight="900" fill="#111">RankUp↗</text><text x="50" y="78" text-anchor="middle" font-family="Arial" font-size="20" font-weight="800" letter-spacing="6" fill="#111">MCQ</text></svg>
+  <svg width="56" height="56" viewBox="0 0 100 100" role="img" aria-label="RankUp MCQ logo"><rect width="100" height="100" rx="18" fill="#fff"/><rect x="8" y="10" width="84" height="8" rx="4" fill="#e53935"/><text x="50" y="52" text-anchor="middle" font-family="Arial Black,Arial" font-size="19" font-weight="900" fill="#111">RankUp↗</text><text x="50" y="78" text-anchor="middle" font-family="Arial" font-size="20" font-weight="800" letter-spacing="4" fill="#111">MCQ</text></svg>
   <div>
     <h1>Rank<span>Up</span> MCQ</h1>
-    <p>Admin Panel — SSC · HSC · JOB</p>
+    <p>Admin Panel — SSC · HSC · JOB</p></div><button id="logoutBtn" style="margin:0 0 0 auto;display:none">Logout</button><div style="display:none">
   </div>
 </header>
 
-<main>
+<section id="loginCard" class="card" style="max-width:440px;margin:40px auto">
+  <h2>Admin Login</h2>
+  <form id="loginForm">
+    <label>Username</label><input id="username" autocomplete="username" required>
+    <label>Password</label><input id="password" type="password" autocomplete="current-password" required>
+    <button type="submit" style="width:100%">Login</button>
+    <div id="loginStatus"></div>
+  </form>
+</section>
+<main id="panel" style="display:none">
+  <section class="card"><h2>Subject যোগ করুন</h2>
+    <form id="subjectForm"><div class="row">
+      <div><label>Category</label><select id="subCat"><option>SSC</option><option>HSC</option><option>JOB</option></select></div>
+      <div><label>Subject-এর নাম</label><input id="subName" required placeholder="যেমন: Bangla"></div></div>
+      <button type="submit">Subject যোগ করুন</button><div id="subStatus"></div></form></section>
+  <section class="card"><h2>অধ্যায় যোগ করুন</h2>
+    <form id="chapterForm"><div class="row">
+      <div><label>Category</label><select id="chCat"><option>SSC</option><option>HSC</option><option>JOB</option></select></div>
+      <div><label>Subject</label><select id="chSubject"></select></div></div>
+      <label>অধ্যায়ের নাম</label><input id="chName" required placeholder="যেমন: অধ্যায় ১">
+      <button type="submit">অধ্যায় যোগ করুন</button><div id="chStatus"></div></form></section>
   <section class="card">
     <h2>নতুন MCQ যোগ করুন</h2>
     <form id="addForm">
-      <label for="adminKey">Admin Key</label>
-      <input id="adminKey" type="password" autocomplete="current-password" placeholder="খালি রাখলেও চলবে (ADMIN_KEY সেট না থাকলে)">
-      <p class="hint">ADMIN_KEY Vercel-এ সেট না থাকলে key ছাড়াই MCQ যোগ হবে। সেট থাকলে সেই key দিতে হবে।</p>
 
       <div class="row">
         <div>
@@ -75,9 +92,10 @@
         </div>
         <div>
           <label for="subject">Subject</label>
-          <input id="subject" type="text" placeholder="যেমন: Bangla / Math / ICT">
+          <select id="subject"></select>
         </div>
       </div>
+      <label for="chapter">অধ্যায়</label><select id="chapter"></select>
 
       <label for="question">Question</label>
       <textarea id="question" required placeholder="প্রশ্ন লিখুন"></textarea>
@@ -109,97 +127,61 @@
 </main>
 
 <script>
-const $ = (s) => document.querySelector(s);
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
-  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-
-const keyInput = $('#adminKey');
-keyInput.value = sessionStorage.getItem('rankupAdminKey') || '';
-keyInput.addEventListener('change', () =>
-  sessionStorage.setItem('rankupAdminKey', keyInput.value.trim()));
-
-let currentCat = '';
-
-async function loadList() {
-  const list = $('#list');
-  list.innerHTML = '<p class="empty">লোড হচ্ছে…</p>';
-  try {
-    const url = '/api/questions' + (currentCat ? '?category=' + currentCat : '');
-    const res = await fetch(url);
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
-    if (!Array.isArray(data) || data.length === 0) {
-      list.innerHTML = '<p class="empty">কোনো প্রশ্ন নেই। উপরের ফর্ম থেকে যোগ করুন।</p>';
-      return;
-    }
-    list.innerHTML = data.map((q) => `
-      <article class="q">
-        <div class="meta">${esc(q.category)}${q.subject ? ' · ' + esc(q.subject) : ''}</div>
-        <h3>${esc(q.question)}</h3>
-        <ol>${(q.options || []).map((o, i) =>
-          `<li class="${i === q.correctIndex ? 'correct' : ''}">${'ABCD'[i]}. ${esc(o)}</li>`).join('')}
-        </ol>
-        ${q.explanation ? `<p class="exp">ব্যাখ্যা: ${esc(q.explanation)}</p>` : ''}
-      </article>`).join('');
-  } catch (e) {
-    list.innerHTML = '<p class="empty">লোড করা যায়নি: ' + esc(e.message) + '</p>';
-  }
+const $=(s)=>document.querySelector(s);
+const esc=(s)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let token=sessionStorage.getItem('rankupToken')||'';
+let currentCat='';
+const authHeaders=()=>({'Content-Type':'application/json','Authorization':'Bearer '+token});
+function showPanel(){ $('#loginCard').style.display=token?'none':'block'; $('#panel').style.display=token?'grid':'none'; $('#logoutBtn').style.display=token?'block':'none'; if(token){refreshSubjects();loadList();} }
+$('#logoutBtn').onclick=()=>{token='';sessionStorage.removeItem('rankupToken');showPanel();};
+$('#loginForm').addEventListener('submit',async e=>{e.preventDefault();
+  const st=$('#loginStatus');st.className='';st.style.display='none';
+  try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('#username').value.trim(),password:$('#password').value})});
+  const d=await r.json().catch(()=>({})); if(!r.ok)throw new Error(d.error||('HTTP '+r.status));
+  token=d.token;sessionStorage.setItem('rankupToken',token);showPanel();}
+  catch(err){st.className='err';st.style.display='block';st.textContent=err.message;}});
+async function apiGet(url){const r=await fetch(url);const d=await r.json().catch(()=>[]);if(!r.ok)throw new Error(d.error||('HTTP '+r.status));return d;}
+async function fillSubjects(cat,sel){const list=await apiGet('/api/subjects?category='+cat);
+  sel.innerHTML=list.map(s=>`<option value="${esc(s.name)}" data-id="${esc(s.id)}">${esc(s.name)}</option>`).join('')||'<option value="">(আগে Subject যোগ করুন)</option>';}
+async function fillChapters(cat,subject,sel){if(!subject){sel.innerHTML='<option value="">(আগে Subject যোগ করুন)</option>';return;}
+  const list=await apiGet('/api/chapters?category='+cat+'&subject='+encodeURIComponent(subject));
+  sel.innerHTML=list.map(c=>`<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('')||'<option value="">(আগে অধ্যায় যোগ করুন)</option>';}
+async function refreshSubjects(){
+  await fillSubjects($('#category').value,$('#subject'));
+  await fillChapters($('#category').value,$('#subject').value,$('#chapter'));
+  await fillSubjects($('#chCat').value,$('#chSubject'));
 }
-
-$('#tabs').addEventListener('click', (e) => {
-  const btn = e.target.closest('button[data-cat]');
-  if (!btn) return;
-  document.querySelectorAll('#tabs button').forEach((b) => b.classList.remove('active'));
-  btn.classList.add('active');
-  currentCat = btn.dataset.cat;
-  loadList();
-});
-
-$('#addForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const status = $('#status');
-  const btn = $('#submitBtn');
-  const key = keyInput.value.trim();
-  status.className = ''; status.textContent = '';
-
-
-  const payload = {
-    category: $('#category').value,
-    subject: $('#subject').value.trim(),
-    question: $('#question').value.trim(),
-    options: [...document.querySelectorAll('.option')].map((i) => i.value.trim()),
-    correctIndex: Number(document.querySelector('input[name=correct]:checked').value),
-    explanation: $('#explanation').value.trim(),
-  };
-
-  btn.disabled = true;
-  try {
-    const res = await fetch('/api/questions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-admin-key': key },
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
-    sessionStorage.setItem('rankupAdminKey', key);
-    status.className = 'ok';
-    status.textContent = '✓ MCQ যোগ হয়েছে (ID: ' + data.id + ')';
-    $('#question').value = '';
-    $('#explanation').value = '';
-    document.querySelectorAll('.option').forEach((i) => (i.value = ''));
-    currentCat = payload.category;
-    document.querySelectorAll('#tabs button').forEach((b) =>
-      b.classList.toggle('active', b.dataset.cat === currentCat));
-    loadList();
-  } catch (err) {
-    status.className = 'err';
-    status.textContent = 'যোগ করা যায়নি: ' + err.message;
-  } finally {
-    btn.disabled = false;
-  }
-});
-
-loadList();
+$('#category').addEventListener('change',refreshSubjects);
+$('#subject').addEventListener('change',()=>fillChapters($('#category').value,$('#subject').value,$('#chapter')));
+$('#chCat').addEventListener('change',()=>fillSubjects($('#chCat').value,$('#chSubject')));
+function status(el,ok,msg){el.className=ok?'ok':'err';el.style.display='block';el.textContent=msg;}
+async function post(url,payload){const r=await fetch(url,{method:'POST',headers:authHeaders(),body:JSON.stringify(payload)});
+  const d=await r.json().catch(()=>({}));if(r.status===401){token='';sessionStorage.removeItem('rankupToken');showPanel();}
+  if(!r.ok)throw new Error(d.error||('HTTP '+r.status));return d;}
+$('#subjectForm').addEventListener('submit',async e=>{e.preventDefault();
+  try{await post('/api/subjects',{category:$('#subCat').value,name:$('#subName').value.trim()});
+  status($('#subStatus'),true,'✓ Subject যোগ হয়েছে');$('#subName').value='';refreshSubjects();}
+  catch(err){status($('#subStatus'),false,'যোগ করা যায়নি: '+err.message);}});
+$('#chapterForm').addEventListener('submit',async e=>{e.preventDefault();
+  try{await post('/api/chapters',{category:$('#chCat').value,subject:$('#chSubject').value,name:$('#chName').value.trim()});
+  status($('#chStatus'),true,'✓ অধ্যায় যোগ হয়েছে');$('#chName').value='';refreshSubjects();}
+  catch(err){status($('#chStatus'),false,'যোগ করা যায়নি: '+err.message);}});
+async function loadList(){const list=$('#list');list.innerHTML='<p class="empty">লোড হচ্ছে…</p>';
+  try{const data=await apiGet('/api/questions'+(currentCat?'?category='+currentCat:''));
+  if(!data.length){list.innerHTML='<p class="empty">কোনো প্রশ্ন নেই।</p>';return;}
+  list.innerHTML=data.map(q=>`<article class="q"><div class="meta">${esc(q.category)}${q.subject?' · '+esc(q.subject):''}${q.chapter?' · '+esc(q.chapter):''}</div><h3>${esc(q.question)}</h3><ol>${(q.options||[]).map((o,i)=>`<li class="${i===q.correctIndex?'correct':''}">${'ABCD'[i]}. ${esc(o)}</li>`).join('')}</ol>${q.explanation?`<p class="exp">ব্যাখ্যা: ${esc(q.explanation)}</p>`:''}</article>`).join('');}
+  catch(e){list.innerHTML='<p class="empty">লোড করা যায়নি: '+esc(e.message)+'</p>';}}
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-cat]');if(!b)return;
+  document.querySelectorAll('#tabs button').forEach(x=>x.classList.remove('active'));b.classList.add('active');currentCat=b.dataset.cat;loadList();});
+$('#addForm').addEventListener('submit',async e=>{e.preventDefault();const btn=$('#submitBtn');btn.disabled=true;
+  const payload={category:$('#category').value,subject:$('#subject').value,chapter:$('#chapter').value,
+    question:$('#question').value.trim(),options:[...document.querySelectorAll('.option')].map(i=>i.value.trim()),
+    correctIndex:Number(document.querySelector('input[name=correct]:checked').value),explanation:$('#explanation').value.trim()};
+  try{const d=await post('/api/questions',payload);status($('#status'),true,'✓ MCQ যোগ হয়েছে (ID: '+d.id+')');
+    $('#question').value='';$('#explanation').value='';document.querySelectorAll('.option').forEach(i=>i.value='');loadList();}
+  catch(err){status($('#status'),false,'যোগ করা যায়নি: '+err.message);}
+  finally{btn.disabled=false;}});
+showPanel();
 </script>
 </body>
 </html>

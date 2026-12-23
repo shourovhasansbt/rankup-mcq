@@ -18,6 +18,6 @@ flutter build appbundle --release
 Or push to GitHub — `.github/workflows/build.yml` builds APK+AAB and uploads artifact `rankup-mcq-release`.
 
 ## Web admin + API (Vercel)
-Deploy `web/` folder on Vercel. Env vars: `DATABASE_URL` (Vercel Postgres/Neon), `ADMIN_KEY` (admin password for adding MCQ).
+Deploy `web/` folder on Vercel. Env vars: `DATABASE_URL` (Vercel Postgres/Neon), `ADMIN_USER` + `ADMIN_PASS` (admin panel login; set in Vercel only).
 Admin panel: site root `/` — add MCQ (category, subject, question, 4 options, correct, explanation).
 API: `GET /api/questions?category=SSC`, `POST /api/questions` (header `x-admin-key`), `POST /api/students`.

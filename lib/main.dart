@@ -32,16 +32,16 @@ class RankUpApp extends StatelessWidget {
                   borderRadius: BorderRadius.circular(18),
                   side: const BorderSide(color: Color(0xFFE7E7E7)))),
         ),
-        home: const HomePage(),
+        home: const GatePage(),
       );
 }
 
 class Question {
-  final String category, subject, text, explanation;
+  final String category, subject, chapter, text, explanation;
   final List<String> options;
   final int correct;
   const Question(this.category, this.subject, this.text, this.options,
-      this.correct, this.explanation);
+      this.correct, this.explanation, [this.chapter = 'অধ্যায় ১']);
   factory Question.fromJson(Map<String, dynamic> j) => Question(
         '${j['category'] ?? ''}',
         '${j['subject'] ?? ''}',
@@ -49,6 +49,7 @@ class Question {
         (j['options'] as List).map((e) => '$e').toList(),
         ((j['correct'] ?? j['correctIndex'] ?? j['correct_index']) as num).toInt(),
         '${j['explanation'] ?? ''}',
+        '${j['chapter'] ?? ''}',
       );
 }
 
@@ -88,10 +89,41 @@ const sampleQuestions = <Question>[
   Question('JOB','GK','বিশ্বকাপ ফুটবল কত বছর পর পর হয়?',['2','3','4','5'],2,'4 বছর।'),
 ];
 
-Future<List<Question>> loadQuestions(String category) async {
+const defaultSubjects = {
+  'SSC': ['Bangla','Math','English','Science','ICT','Bangladesh'],
+  'HSC': ['Physics','Chemistry','Biology','Math','Bangla','ICT','English'],
+  'JOB': ['Bangla','Math','English','General Knowledge','ICT','Bangladesh'],
+};
+Future<List<String>> loadSubjects(String category) async {
+  try {
+    final r = await http.get(Uri.parse('$apiBase/subjects?category=$category'))
+        .timeout(const Duration(seconds: 8));
+    if (r.statusCode == 200) {
+      final list = jsonDecode(r.body) as List;
+      final names = list.map((e) => '${e['name']}').where((e) => e.isNotEmpty).toList();
+      if (names.isNotEmpty) return names;
+    }
+  } catch (_) {}
+  return defaultSubjects[category] ?? [];
+}
+Future<List<String>> loadChapters(String category, String subject) async {
+  try {
+    final r = await http.get(Uri.parse(
+        '$apiBase/chapters?category=$category&subject=${Uri.encodeQueryComponent(subject)}'))
+        .timeout(const Duration(seconds: 8));
+    if (r.statusCode == 200) {
+      final list = jsonDecode(r.body) as List;
+      final names = list.map((e) => '${e['name']}').where((e) => e.isNotEmpty).toList();
+      if (names.isNotEmpty) return names;
+    }
+  } catch (_) {}
+  return ['অধ্যায় ১', 'অধ্যায় ২'];
+}
+Future<List<Question>> loadQuestions(String category,
+    {String subject = '', String chapter = ''}) async {
   try {
     final r = await http
-        .get(Uri.parse('$apiBase/questions?category=$category'))
+        .get(Uri.parse('$apiBase/questions?category=$category&subject=${Uri.encodeQueryComponent(subject)}&chapter=${Uri.encodeQueryComponent(chapter)}'))
         .timeout(const Duration(seconds: 8));
     if (r.statusCode == 200) {
       final data = jsonDecode(r.body);
@@ -103,7 +135,107 @@ Future<List<Question>> loadQuestions(String category) async {
       if (qs.isNotEmpty) return qs;
     }
   } catch (_) {}
-  return sampleQuestions.where((q) => q.category == category).toList();
+  final filtered = sampleQuestions.where((q) =>
+      q.category == category &&
+      (subject.isEmpty || q.subject == subject) &&
+      (chapter.isEmpty || q.chapter == chapter)).toList();
+  if (filtered.isNotEmpty) return filtered;
+  return sampleQuestions
+      .where((q) => q.category == category && (subject.isEmpty || q.subject == subject))
+      .toList();
+}
+
+
+class GatePage extends StatefulWidget {
+  const GatePage({super.key});
+  @override
+  State<GatePage> createState() => _GatePageState();
+}
+class _GatePageState extends State<GatePage> {
+  bool? loggedIn;
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((p) => setState(() =>
+        loggedIn = (p.getString('name') ?? '').isNotEmpty &&
+            (p.getString('phone') ?? '').isNotEmpty));
+  }
+  @override
+  Widget build(BuildContext context) {
+    if (loggedIn == null) {
+      return Scaffold(body: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Image.asset('assets/logo.png', height: 120),
+        const SizedBox(height: 16),
+        const CircularProgressIndicator(color: red),
+      ])));
+    }
+    return loggedIn! ? const HomePage() : const LoginPage();
+  }
+}
+
+class LoginPage extends StatefulWidget {
+  const LoginPage({super.key});
+  @override
+  State<LoginPage> createState() => _LoginPageState();
+}
+class _LoginPageState extends State<LoginPage> {
+  final name = TextEditingController(), phone = TextEditingController(),
+      cls = TextEditingController(), school = TextEditingController();
+  String error = '';
+  Future<void> login() async {
+    if (name.text.trim().isEmpty || phone.text.trim().isEmpty ||
+        cls.text.trim().isEmpty || school.text.trim().isEmpty) {
+      setState(() => error = 'সব তথ্য দাও: নাম, number, class, school');
+      return;
+    }
+    final p = await SharedPreferences.getInstance();
+    await p.setString('name', name.text.trim());
+    await p.setString('phone', phone.text.trim());
+    await p.setString('class', cls.text.trim());
+    await p.setString('school', school.text.trim());
+    try {
+      await http.post(Uri.parse('$apiBase/students'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'name': name.text.trim(), 'phone': phone.text.trim(),
+            'class': cls.text.trim(), 'school': school.text.trim()}))
+          .timeout(const Duration(seconds: 8));
+    } catch (_) {}
+    if (mounted) {
+      Navigator.pushReplacement(context,
+          MaterialPageRoute(builder: (_) => const HomePage()));
+    }
+  }
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: SafeArea(child: ListView(padding: const EdgeInsets.all(24), children: [
+          const SizedBox(height: 24),
+          Center(child: ClipRRect(borderRadius: BorderRadius.circular(24),
+              child: Image.asset('assets/logo.png', height: 140, width: 140))),
+          const SizedBox(height: 16),
+          const Center(child: Text('RankUp MCQ',
+              style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900))),
+          const Center(child: Text('Login করে শুরু করো',
+              style: TextStyle(color: Colors.black54))),
+          const SizedBox(height: 28),
+          for (final f in [
+            (name, 'Student Name', Icons.person, TextInputType.name),
+            (phone, 'Number (Mobile)', Icons.phone, TextInputType.phone),
+            (cls, 'Education Class', Icons.class_, TextInputType.text),
+            (school, 'School / College Name', Icons.school, TextInputType.text),
+          ])
+            Padding(padding: const EdgeInsets.only(bottom: 14),
+              child: TextField(controller: f.$1, keyboardType: f.$4,
+                  decoration: InputDecoration(labelText: f.$2, prefixIcon: Icon(f.$3),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                      filled: true, fillColor: Colors.white))),
+          if (error.isNotEmpty)
+            Padding(padding: const EdgeInsets.only(bottom: 12),
+                child: Text(error, style: const TextStyle(color: red, fontWeight: FontWeight.w700))),
+          FilledButton(style: FilledButton.styleFrom(backgroundColor: black,
+                  padding: const EdgeInsets.symmetric(vertical: 16)),
+              onPressed: login, child: const Text('Login')),
+        ])),
+      );
 }
 
 class HomePage extends StatefulWidget {
@@ -184,19 +316,80 @@ class _HomePageState extends State<HomePage> {
                     : '$c পরীক্ষা প্রস্তুতি MCQ'),
                 trailing: const Icon(Icons.arrow_forward_ios, size: 18),
                 onTap: () => Navigator.push(context,
-                    MaterialPageRoute(builder: (_) => ModePage(category: c))),
+                    MaterialPageRoute(builder: (_) => SubjectsPage(category: c))),
               ),
             ),
         ]),
       );
 }
 
-class ModePage extends StatelessWidget {
+
+class SubjectsPage extends StatelessWidget {
   final String category;
-  const ModePage({super.key, required this.category});
+  const SubjectsPage({super.key, required this.category});
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(category)),
+        appBar: AppBar(title: Text('$category — Subject')),
+        body: FutureBuilder<List<String>>(
+          future: loadSubjects(category),
+          builder: (context, snap) {
+            if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+            return ListView(padding: const EdgeInsets.all(16), children: [
+              const Text('Subject বেছে নাও', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 10),
+              for (final sub in snap.data!)
+                Card(child: ListTile(
+                  contentPadding: const EdgeInsets.all(14),
+                  leading: const CircleAvatar(backgroundColor: black,
+                      child: Icon(Icons.menu_book, color: Colors.white)),
+                  title: Text(sub, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                  subtitle: const Text('অধ্যায় অনুযায়ী MCQ'),
+                  trailing: const Icon(Icons.arrow_forward_ios, size: 18),
+                  onTap: () => Navigator.push(context, MaterialPageRoute(
+                      builder: (_) => ChaptersPage(category: category, subject: sub))),
+                )),
+            ]);
+          },
+        ),
+      );
+}
+
+class ChaptersPage extends StatelessWidget {
+  final String category, subject;
+  const ChaptersPage({super.key, required this.category, required this.subject});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text('$category · $subject')),
+        body: FutureBuilder<List<String>>(
+          future: loadChapters(category, subject),
+          builder: (context, snap) {
+            if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+            return ListView(padding: const EdgeInsets.all(16), children: [
+              const Text('অধ্যায় বেছে নাও', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 10),
+              for (final ch in snap.data!)
+                Card(child: ListTile(
+                  contentPadding: const EdgeInsets.all(14),
+                  leading: const CircleAvatar(backgroundColor: red,
+                      child: Icon(Icons.bookmark, color: Colors.white)),
+                  title: Text(ch, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                  subtitle: const Text('Practice / Exam'),
+                  trailing: const Icon(Icons.arrow_forward_ios, size: 18),
+                  onTap: () => Navigator.push(context, MaterialPageRoute(
+                      builder: (_) => ModePage(category: category, subject: subject, chapter: ch))),
+                )),
+            ]);
+          },
+        ),
+      );
+}
+
+class ModePage extends StatelessWidget {
+  final String category, subject, chapter;
+  const ModePage({super.key, required this.category, this.subject = '', this.chapter = ''});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text('$category · $subject · $chapter')),
         body: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(children: [
@@ -222,7 +415,7 @@ class ModePage extends StatelessWidget {
               context,
               MaterialPageRoute(
                   builder: (_) =>
-                      QuizPage(category: category, exam: exam))),
+                      QuizPage(category: category, subject: subject, chapter: chapter, exam: exam))),
         ),
       );
 }
@@ -305,9 +498,9 @@ class _ProfilePageState extends State<ProfilePage> {
 }
 
 class QuizPage extends StatefulWidget {
-  final String category;
+  final String category, subject, chapter;
   final bool exam;
-  const QuizPage({super.key, required this.category, required this.exam});
+  const QuizPage({super.key, required this.category, this.subject = '', this.chapter = '', required this.exam});
   @override
   State<QuizPage> createState() => _QuizPageState();
 }
@@ -322,7 +515,7 @@ class _QuizPageState extends State<QuizPage> {
   @override
   void initState() {
     super.initState();
-    loadQuestions(widget.category).then((v) {
+    loadQuestions(widget.category, subject: widget.subject, chapter: widget.chapter).then((v) {
       if (!mounted) return;
       setState(() {
         qs = v;
@@ -393,7 +586,7 @@ class _QuizPageState extends State<QuizPage> {
           child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Chip(label: Text(q.subject)),
+                Chip(label: Text('${q.subject}${q.chapter.isEmpty ? '' : ' · ${q.chapter}'}')),
                 const SizedBox(height: 10),
                 Text(q.text,
                     style: const TextStyle(
