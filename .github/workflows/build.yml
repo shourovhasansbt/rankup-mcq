@@ -3,6 +3,7 @@ on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions: {contents: write}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -39,3 +40,9 @@ jobs:
           path: |
             build/app/outputs/flutter-apk/app-release.apk
             build/app/outputs/bundle/release/app-release.aab
+      - name: Publish APK and AAB to GitHub Release
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk RankUpMCQ-final.apk
+          cp build/app/outputs/bundle/release/app-release.aab RankUpMCQ-final.aab
+          gh release create v1.0.1 RankUpMCQ-final.apk RankUpMCQ-final.aab --title 'RankUp MCQ Final' --notes 'Final APK and AAB' || gh release upload v1.0.1 RankUpMCQ-final.apk RankUpMCQ-final.aab --clobber
