@@ -73,6 +73,7 @@
   </form>
 </section>
 <main id="panel" style="display:none">
+  <section class="card"><h2>Bulk Import JSON</h2><input type="file" id="bulkFile" accept=".json"><button id="bulkBtn" type="button">Import</button><div id="bulkStatus"></div></section>
   <section class="card"><h2>Subject যোগ করুন</h2>
     <form id="subjectForm"><div class="row">
       <div><label>Category</label><select id="subCat"><option>SSC</option><option>HSC</option><option>ADMISSION</option><option>JOB</option></select></div>
@@ -152,7 +153,8 @@ const fmtMath=(s)=>esc(s)
   .replace(/_(-?\d+|[A-Za-z])/g,'<sub>$1</sub>');
 const authHeaders=()=>({'Content-Type':'application/json','Authorization':'Bearer '+token});
 function showPanel(){ $('#loginCard').style.display=token?'none':'block'; $('#panel').style.display=token?'grid':'none'; $('#logoutBtn').style.display=token?'block':'none'; if(token){refreshSubjects();loadList();} }
-$('#logoutBtn').onclick=()=>{token='';sessionStorage.removeItem('rankupToken');showPanel();};
+$('#logoutBtn').onclick=()=>{token='';sessionStorage.removeItem('rankupToken');$('#bulkBtn').onclick=async()=>{const f=$('#bulkFile').files[0];if(!f)return;const qs=JSON.parse(await f.text());let ok=0,fail=0;for(const q of qs){try{await post('/api/questions',q);ok++;}catch(e){fail++;}$('#bulkStatus').textContent='added='+ok+' failed='+fail+' / '+qs.length;}loadList();};
+showPanel();};
 $('#loginForm').addEventListener('submit',async e=>{e.preventDefault();
   const st=$('#loginStatus');st.className='';st.style.display='none';
   try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:$('#username').value.trim(),password:$('#password').value})});
