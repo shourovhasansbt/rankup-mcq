@@ -1,7 +1,7 @@
 name: rankup_mcq
 description: RankUp MCQ - SSC, HSC & Job MCQ Practice and Exam
 publish_to: 'none'
-version: 1.0.1+2
+version: 1.0.3+4
 environment:
   sdk: '>=3.3.0 <4.0.0'
 dependencies:
