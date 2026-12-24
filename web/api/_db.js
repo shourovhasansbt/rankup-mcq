@@ -62,6 +62,7 @@ async function ensureTables(p) {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
     ALTER TABLE students ADD COLUMN IF NOT EXISTS email TEXT NOT NULL DEFAULT '';
+    ALTER TABLE students ADD COLUMN IF NOT EXISTS password_hash TEXT NOT NULL DEFAULT '';
   `);
   // Migrate old CHECK constraints so ADMISSION is allowed on existing DBs.
   await p.query(`

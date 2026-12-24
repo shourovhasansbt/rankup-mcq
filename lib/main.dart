@@ -230,86 +230,61 @@ class _GatePageState extends State<GatePage> {
   }
 }
 
+
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
-  @override
-  State<LoginPage> createState() => _LoginPageState();
+  @override State<LoginPage> createState()=>_LoginPageState();
 }
-class _LoginPageState extends State<LoginPage> {
-  final name = TextEditingController(), phone = TextEditingController(),
-      email = TextEditingController(), school = TextEditingController();
-  String? education;
-  String error = '';
-  Future<void> login() async {
-    if (name.text.trim().isEmpty || phone.text.trim().isEmpty ||
-        email.text.trim().isEmpty || education == null || school.text.trim().isEmpty) {
-      setState(() => error = 'সব তথ্য দাও: নাম, number, email, education, school');
-      return;
-    }
-    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email.text.trim())) {
-      setState(() => error = 'সঠিক email দাও');
-      return;
-    }
-    final p = await SharedPreferences.getInstance();
-    await p.setString('name', name.text.trim());
-    await p.setString('phone', phone.text.trim());
-    await p.setString('email', email.text.trim());
-    await p.setString('class', education!);
-    await p.setString('education', education!);
-    await p.setString('school', school.text.trim());
-    try {
-      await http.post(Uri.parse('$apiBase/students'),
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({'name': name.text.trim(), 'phone': phone.text.trim(),
-            'email': email.text.trim(),
-            'class': education, 'education': education, 'school': school.text.trim()}))
-          .timeout(const Duration(seconds: 8));
-    } catch (_) {}
-    if (mounted) {
-      Navigator.pushReplacement(context,
-          MaterialPageRoute(builder: (_) => const HomePage()));
-    }
+class _LoginPageState extends State<LoginPage>{
+  final name=TextEditingController(),phone=TextEditingController(),email=TextEditingController(),school=TextEditingController(),password=TextEditingController();
+  String? education; String error=''; bool register=false,busy=false;
+  Future<void> saveLocal(Map d)async{final p=await SharedPreferences.getInstance();
+    await p.setString('name','${d['name']??name.text.trim()}');
+    await p.setString('phone','${d['phone']??phone.text.trim()}');
+    await p.setString('email','${d['email']??email.text.trim()}');
+    final ed='${d['education']??d['class']??education??''}';
+    await p.setString('class',ed); await p.setString('education',ed);
+    await p.setString('school','${d['school']??school.text.trim()}');}
+  Future<void> submit()async{
+    if(phone.text.trim().isEmpty||password.text.length<6){setState(()=>error='Phone number ও কমপক্ষে ৬ অক্ষরের password দাও');return;}
+    if(register&&(name.text.trim().isEmpty||email.text.trim().isEmpty||education==null||school.text.trim().isEmpty)){setState(()=>error='সব তথ্য দাও');return;}
+    setState((){busy=true;error='';});
+    try{
+      final r=await http.post(Uri.parse('$apiBase/${register?'students':'student-login'}'),
+        headers:{'Content-Type':'application/json'},
+        body:jsonEncode(register?{'name':name.text.trim(),'phone':phone.text.trim(),'email':email.text.trim(),'education':education,'school':school.text.trim(),'password':password.text}
+          :{'phone':phone.text.trim(),'password':password.text})).timeout(const Duration(seconds:20));
+      final d=jsonDecode(r.body) as Map;
+      if(r.statusCode>=200&&r.statusCode<300){await saveLocal(d);
+        if(mounted)Navigator.pushReplacement(context,MaterialPageRoute(builder:(_)=>const HomePage()));return;}
+      setState(()=>error='${d['error']??'Save হয়নি, আবার চেষ্টা করো'}');
+      if(d['code']=='NEED_PASSWORD'||d['code']=='NO_ACCOUNT')setState(()=>register=true);
+    }catch(_){setState(()=>error='Internet/server সমস্যা, data save হয়নি। আবার চেষ্টা করো।');}
+    finally{if(mounted)setState(()=>busy=false);}
   }
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        body: SafeArea(child: ListView(padding: const EdgeInsets.all(24), children: [
-          const SizedBox(height: 24),
-          Center(child: ClipRRect(borderRadius: BorderRadius.circular(24),
-              child: Image.asset('assets/logo.png', height: 140, width: 140))),
-          const SizedBox(height: 16),
-          const Center(child: Text('RankUp MCQ',
-              style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900))),
-          const Center(child: Text('Login করে শুরু করো',
-              style: TextStyle(color: Colors.black54))),
-          const SizedBox(height: 28),
-          for (final f in [
-            (name, 'Student Name', Icons.person, TextInputType.name),
-            (phone, 'Number (Mobile)', Icons.phone, TextInputType.phone),
-            (email, 'Email', Icons.email, TextInputType.emailAddress),
-            (school, 'School / College Name', Icons.school, TextInputType.text),
-          ])
-            Padding(padding: const EdgeInsets.only(bottom: 14),
-              child: TextField(controller: f.$1, keyboardType: f.$4,
-                  decoration: InputDecoration(labelText: f.$2, prefixIcon: Icon(f.$3),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-                      filled: true, fillColor: Colors.white))),
-          Padding(padding: const EdgeInsets.only(bottom: 14),
-            child: DropdownButtonFormField<String>(
-              value: education,
-              decoration: InputDecoration(labelText: 'Education', prefixIcon: const Icon(Icons.class_),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-                  filled: true, fillColor: Colors.white),
-              hint: const Text('Select Education'),
-              items: categories.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
-              onChanged: (v) => setState(() => education = v))),
-          if (error.isNotEmpty)
-            Padding(padding: const EdgeInsets.only(bottom: 12),
-                child: Text(error, style: const TextStyle(color: red, fontWeight: FontWeight.w700))),
-          FilledButton(style: FilledButton.styleFrom(backgroundColor: black,
-                  padding: const EdgeInsets.symmetric(vertical: 16)),
-              onPressed: login, child: const Text('Login')),
-        ])),
-      );
+  Widget field(TextEditingController c,String label,IconData icon,[TextInputType t=TextInputType.text,bool obscure=false])=>Padding(
+    padding:const EdgeInsets.only(bottom:14),child:TextField(controller:c,keyboardType:t,obscureText:obscure,
+      decoration:InputDecoration(labelText:label,prefixIcon:Icon(icon),border:OutlineInputBorder(borderRadius:BorderRadius.circular(14)),filled:true,fillColor:Colors.white)));
+  @override Widget build(BuildContext context)=>Scaffold(body:SafeArea(child:ListView(padding:const EdgeInsets.all(24),children:[
+    const SizedBox(height:24),
+    Center(child:ClipRRect(borderRadius:BorderRadius.circular(24),child:Image.asset('assets/logo.png',height:140,width:140))),
+    const SizedBox(height:16),
+    const Center(child:Text('RankUp MCQ',style:TextStyle(fontSize:30,fontWeight:FontWeight.w900))),
+    Center(child:Text(register?'Register করে শুরু করো':'Phone number ও password দিয়ে login করো',style:const TextStyle(color:Colors.black54))),
+    const SizedBox(height:28),
+    if(register)...[field(name,'Student Name',Icons.person),field(email,'Email',Icons.email,TextInputType.emailAddress),field(school,'School / College Name',Icons.school),
+      Padding(padding:const EdgeInsets.only(bottom:14),child:DropdownButtonFormField<String>(value:education,
+        decoration:InputDecoration(labelText:'Education',prefixIcon:const Icon(Icons.class_),border:OutlineInputBorder(borderRadius:BorderRadius.circular(14)),filled:true,fillColor:Colors.white),
+        hint:const Text('Select Education'),items:categories.map((c)=>DropdownMenuItem(value:c,child:Text(c))).toList(),
+        onChanged:(v)=>setState(()=>education=v)))],
+    field(phone,'Number (Mobile)',Icons.phone,TextInputType.phone),
+    field(password,'Password',Icons.lock,TextInputType.visiblePassword,true),
+    if(error.isNotEmpty)Padding(padding:const EdgeInsets.only(bottom:12),child:Text(error,style:const TextStyle(color:red,fontWeight:FontWeight.w700))),
+    FilledButton(style:FilledButton.styleFrom(backgroundColor:black,padding:const EdgeInsets.symmetric(vertical:16)),
+      onPressed:busy?null:submit,child:Text(busy?'অপেক্ষা করো...':(register?'Register':'Login'))),
+    TextButton(onPressed:()=>setState((){register=!register;error='';}),
+      child:Text(register?'Account আছে? Login করো':'Account নেই? Register করো')),
+  ])));
 }
 
 class HomePage extends StatefulWidget {
@@ -635,8 +610,9 @@ class _ProfilePageState extends State<ProfilePage> {
     await p.setString('class', education ?? '');
     await p.setString('education', education ?? '');
     await p.setString('school', school.text.trim());
+    bool saved=false;
     try {
-      await http
+      final r=await http
           .post(Uri.parse('$apiBase/students'),
               headers: {'Content-Type': 'application/json'},
               body: jsonEncode({
@@ -646,12 +622,13 @@ class _ProfilePageState extends State<ProfilePage> {
                 'class': education ?? '', 'education': education ?? '',
                 'school': school.text.trim(),
               }))
-          .timeout(const Duration(seconds: 8));
+          .timeout(const Duration(seconds: 20));
+      saved=r.statusCode>=200&&r.statusCode<300;
     } catch (_) {}
     if (mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Profile save হয়েছে')));
-      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:
+        Text(saved?'Profile save হয়েছে':'Server-এ save হয়নি, আবার চেষ্টা করো')));
+      if(saved)Navigator.pop(context);
     }
   }
 

@@ -1,0 +1,15 @@
+const {getDb,setCors,DB_MISSING}=require('./_db');
+const {normalizePhone,verifyPassword}=require('./_password');
+module.exports=async(req,res)=>{setCors(res); if(req.method==='OPTIONS')return res.status(204).end();
+ if(req.method!=='POST')return res.status(405).json({error:'Method not allowed.'});
+ try{const body=typeof req.body==='string'?JSON.parse(req.body||'{}'):(req.body||{});
+ const phone=normalizePhone(body.phone), password=String(body.password||'');
+ if(!phone||!password)return res.status(400).json({error:'Phone number ও password দাও।'});
+ const db=await getDb(); if(!db)return res.status(503).json(DB_MISSING);
+ const {rows}=await db.query('SELECT * FROM students WHERE phone=$1',[phone]);
+ if(!rows.length)return res.status(404).json({error:'এই number-এ account নেই। Register করো।',code:'NO_ACCOUNT'});
+ const s=rows[0];
+ if(!s.password_hash)return res.status(409).json({error:'আগের account-এ password set করা নেই। Register form-এ তথ্য দিয়ে password set করো।',code:'NEED_PASSWORD'});
+ if(!verifyPassword(password,s.password_hash))return res.status(401).json({error:'Password ভুল।'});
+ return res.status(200).json({id:s.id,name:s.name,phone:s.phone,email:s.email,class:s.class_name,education:s.class_name,school:s.school});
+ }catch(e){console.error(e);return res.status(500).json({error:'Internal server error.'});}};
